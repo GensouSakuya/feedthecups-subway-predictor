@@ -94,6 +94,7 @@
   function createPredictor(data) {
     const sceneByKey = new Map(data.scenes.map((s) => [s.key, s]));
     const cardByKey = new Map(data.cards.map((c) => [c.key, c]));
+    const formulaByKey = new Map(data.formulas.map((f) => [f.key, f]));
     const levelKeys = data.scenes.map((s) => s.key).filter((k) => !EXCLUDED_LEVELS.includes(k));
     const randomPool = data.cards
       .filter((c) => c.Rank === "T" && c.MainType === "0" && c.UnlockType === "-1")
@@ -245,8 +246,8 @@
       // 6. 配方
       const { menu, extras } = pickMenu(scene, devils, r);
       const formulaName = (k) => {
-        const f = data.formulas.find((x) => x.key === k);
-        return f ? { key: k, rank: toInt(f.Rank) } : { key: k, rank: 0 };
+        const f = formulaByKey.get(k);
+        return f ? Object.assign({ rank: toInt(f.Rank) }, f) : { key: k, name: k, rank: 0 };
       };
 
       const ev = data.events[event] || { name: event, info: "" };

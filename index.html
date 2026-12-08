@@ -176,6 +176,30 @@ button.primary { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; border-color: var(--line); color: var(--muted); }
 @media (max-width: 900px) { .picks { grid-template-columns: 1fr; } }
 
+
+#tip {
+  position: fixed; z-index: 50; max-width: 320px; pointer-events: none; display: none;
+  background: #0b101c; border: 1px solid var(--accent2); border-radius: 10px;
+  padding: 10px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.5);
+}
+#tip .tt { font-weight: 700; margin-bottom: 4px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+#tip .tb { color: var(--text); opacity: .9; font-size: 13px; white-space: pre-line; }
+[data-tip-body] { cursor: help; }
+.fm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.fm { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.fm-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fm-n { font-weight: 700; font-size: 16px; }
+.fm-price { margin-left: auto; color: var(--r2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.fm-s { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
+.fm-r { display: flex; gap: 8px; margin-top: 6px; font-size: 13px; align-items: baseline; }
+.fm-r .k { flex: 0 0 40px; color: var(--muted); font-size: 12px; }
+.fm-r .v { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.ing { background: rgba(124,156,255,.14); border-radius: 6px; padding: 1px 8px; font-size: 12.5px; }
+.ing b { color: var(--accent2); font-weight: 600; margin-left: 2px; }
+.ing.o { background: rgba(79,209,197,.14); }
+.arrow { color: var(--muted); font-size: 11px; }
+.tag { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0 7px; font-size: 12px; color: var(--muted); }
+
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; }
   .c4, .c5, .c6, .c7, .c8 { grid-column: span 12; }
@@ -224,10 +248,11 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
     <div><b>日期按 UTC 计算</b>（游戏用 Steam 服务器时间）。北京时间每天 08:00 换日。</div>
     <div><b>种子不补零：</b>2026-1-28 和 2026-12-8 都是 <b>2026128</b>，这样的两天内容完全相同；页面会在顶部提示。</div>
     <div><b>只预测「指定」模式。</b></div>
-    <div><b>需要核对：</b>本工具按反编译代码复现，未在游戏里对照验证。请用今天游戏里看到的关卡、高峰时间、事件比对一次，不一致就说明某个假设不成立。</div>
+    <div><b>需要核对：</b>本工具未在游戏里对照验证。请用今天游戏里看到的关卡、高峰时间、事件比对一次，不一致就说明某个假设不成立。</div>
   </div>
 </div>
 
+<div id="tip"></div>
 <script src="data.js"></script>
 <script src="predictor.js"></script>
 <script>
@@ -246,6 +271,53 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
     else fallback();
   }
+  // 悬停提示：任何带 data-tip-body 的元素都会触发
+  const tipEl = document.getElementById("tip");
+  const tipOf = (t) => (t && t.closest ? t.closest("[data-tip-body]") : null);
+  const tipAttr = (title, body, badge) =>
+    ' data-tip-title="' + esc(title) + '" data-tip-body="' + esc(body || "（无说明）") + '"' + (badge ? ' data-tip-badge="' + esc(badge) + '"' : "");
+  function placeTip(e) {
+    const pad = 16, w = tipEl.offsetWidth, h = tipEl.offsetHeight;
+    let x = e.clientX + pad, y = e.clientY + pad;
+    if (x + w > window.innerWidth - 8) x = e.clientX - w - pad;
+    if (y + h > window.innerHeight - 8) y = e.clientY - h - pad;
+    tipEl.style.left = Math.max(8, x) + "px";
+    tipEl.style.top = Math.max(8, y) + "px";
+  }
+  document.addEventListener("mouseover", (e) => {
+    const el = tipOf(e.target);
+    if (!el) return;
+    tipEl.innerHTML = '<div class="tt">' + esc(el.dataset.tipTitle) +
+      (el.dataset.tipBadge ? ' <span class="badge up">' + esc(el.dataset.tipBadge) + "</span>" : "") +
+      '</div><div class="tb">' + esc(el.dataset.tipBody) + "</div>";
+    tipEl.style.display = "block";
+    placeTip(e);
+  });
+  document.addEventListener("mousemove", (e) => { if (tipEl.style.display === "block" && tipOf(e.target)) placeTip(e); });
+  document.addEventListener("mouseout", (e) => { if (tipOf(e.target) && !tipOf(e.relatedTarget)) tipEl.style.display = "none"; });
+
+  function formulaCard(f) {
+    const row = (k, v) => (v ? '<div class="fm-r"><span class="k">' + k + '</span><span class="v">' + v + "</span></div>" : "");
+    const tags = (arr) => arr.map((x) => '<span class="tag">' + esc(x) + "</span>").join("");
+    const ings = (f.ingredients || []).map((i) =>
+      '<span class="ing' + (f.ordered ? " o" : "") + '">' + esc(i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>");
+    const sep = f.ordered ? ' <span class="arrow">→</span> ' : "";
+    const sub = [f.key, (f.types || []).join("/"), f.CupType ? f.CupType + " 杯" : ""].filter(Boolean).join(" · ");
+    return '<div class="fm"><div class="fm-h"><span class="fm-n">' + esc(f.name) + "</span>" +
+      (f.rank ? '<span class="badge">R' + f.rank + "</span>" : "") +
+      '<span class="fm-price">¥' + (f.price || 0) + "</span></div>" +
+      '<div class="fm-s">' + esc(sub) + "</div>" +
+      row("出品", (f.finish ? tags([f.finish]) : "") + (f.can && f.can.length ? ' <span class="arrow">顾客可点</span> ' + tags(f.can) : "")) +
+      row("配料", ings.join(sep) + (f.ordered ? ' <span class="arrow">（需按顺序）</span>' : "")) +
+      row("装饰", tags(f.condiments || []) + (f.top ? tags([f.top]) : "") + (f.hang ? tags([f.hang]) : "")) +
+      row("加料", tags(f.extras || [])) +
+      row("采购", tags(f.bag || [])) +
+      row("糖", f.sugar ? tags([f.sugar]) : "") +
+      row("设备", tags(f.Machine || [])) +
+      row("人气", f.popMult && f.popMult !== "0" ? "×" + esc(f.popMult) : "") +
+      "</div>";
+  }
+
   const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
   const pad = (n) => String(n).padStart(2, "0");
   const cache = new Map();
@@ -322,7 +394,7 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
 
     const hist = st.history.length
       ? '<div class="hist">' + st.history.map((h) =>
-          '<span class="chip">' + h.round + ". " + esc(h.name) + (h.upgrade ? " ↑" : "") + (h.rerolls ? ' <i>重抽×' + h.rerolls + "</i>" : "") + "</span>").join("") + "</div>"
+          '<span class="chip"' + tipAttr(h.name, h.info, h.upgrade ? "升级 " + h.upgrade : "R" + h.rank) + ">" + h.round + ". " + esc(h.name) + (h.upgrade ? " ↑" : "") + (h.rerolls ? ' <i>重抽×' + h.rerolls + "</i>" : "") + "</span>").join("") + "</div>"
       : "";
 
     $("simPanel").innerHTML = head + body + hist +
@@ -387,7 +459,6 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
         '<div class="ch"><div class="n">' + esc(c.name) + '</div><div class="i">' + esc(c.info) + "</div></div>").join("") +
       "</div>").join("");
 
-    const formulaChip = (f) => '<span class="chip">' + esc(f.key) + (f.rank ? ' <span class="badge">R' + f.rank + "</span>" : "") + "</span>";
 
     $("main").innerHTML =
       '<div class="hero">' +
@@ -410,14 +481,14 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
         '<div class="panel c7"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
         '<div class="panel c12"><h2>预发升级<small>开局即拥有 · 之后是 20 轮选卡，见下方模拟</small></h2>' +
           '<div class="sub">设备升级（关卡里有什么设备给什么）</div>' +
-          '<div class="chips">' + p.deviceCards.map((c) => '<span class="chip up" title="' + esc(c.info) + '">' + esc(c.name) + "</span>").join("") +
-            '<span class="chip up" title="' + esc(p.table.info) + '">' + esc(p.table.name) + "</span></div>" +
-          '<div class="sub">随机 8 次（抽到重复自动升级成 +）</div>' +
+          '<div class="chips">' + p.deviceCards.map((c) => '<span class="chip up"' + tipAttr(c.name, c.info) + ">" + esc(c.name) + "</span>").join("") +
+            '<span class="chip up"' + tipAttr(p.table.name, p.table.info) + ">" + esc(p.table.name) + "</span></div>" +
+          '<div class="sub">抽取 8 次（抽到重复自动升级成 +）</div>' +
           cardGrid(finalRandom) + "</div>" +
         '<div class="panel c12" id="simPanel"></div>' +
         '<div class="panel c12"><h2>配方<small>菜单 ' + p.menu.length + " 个" + (p.extras.length ? " · 小料 " + p.extras.length + " 个" : "") + "</small></h2>" +
-          '<div class="chips">' + p.menu.map(formulaChip).join("") + "</div>" +
-          (p.extras.length ? '<div class="sub">小料</div><div class="chips">' + p.extras.map(formulaChip).join("") + "</div>" : "") +
+          '<div class="fm-grid">' + p.menu.map(formulaCard).join("") + "</div>" +
+          (p.extras.length ? '<div class="sub">小料</div><div class="fm-grid">' + p.extras.map(formulaCard).join("") + "</div>" : "") +
         "</div>" +
       "</div>";
 
@@ -446,8 +517,8 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
       p.event.name,
       p.finalCards.map((c) => c.name).join(" "),
       p.challenges.map((c) => c.name).join(" "),
-      p.menu.map((f) => f.key).join(" "),
-      p.extras.map((f) => f.key).join(" "),
+      p.menu.map((f) => f.name + " " + f.key).join(" "),
+      p.extras.map((f) => f.name + " " + f.key).join(" "),
     ].join(" | ");
   }
   function hl(text, terms) {
@@ -483,7 +554,7 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
         const matched = [];
         p.finalCards.forEach((c) => { if (terms.some((t) => c.name.toLowerCase().includes(t.toLowerCase()))) matched.push(c.name); });
         p.challenges.forEach((c) => { if (terms.some((t) => c.name.toLowerCase().includes(t.toLowerCase()))) matched.push(c.name); });
-        p.menu.concat(p.extras).forEach((f) => { if (terms.some((t) => f.key.toLowerCase().includes(t.toLowerCase()))) matched.push(f.key); });
+        p.menu.concat(p.extras).forEach((f) => { if (terms.some((t) => (f.name + f.key).toLowerCase().includes(t.toLowerCase()))) matched.push(f.name); });
         return '<tr class="hit" data-d="' + fmt(dt) + '"><td>' + fmt(dt) + " 周" + WEEK[dt.getUTCDay()] + "</td><td>" + hl(levelText(p), terms) +
           "</td><td>" + hl(p.devils.map((d) => d.name).join("、"), terms) + "</td><td>" + hl(p.event.name, terms) +
           "</td><td>" + hl(matched.slice(0, 6).join("、"), terms) + "</td></tr>";
