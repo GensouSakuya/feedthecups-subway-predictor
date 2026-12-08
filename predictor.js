@@ -450,10 +450,11 @@
         totalRerolls,
         canReroll: !finished && cands.length > 0 && spent + nextCost() <= budget,
         owned: owned.map((k) => cardView({ key: k, weight: 0 })),
+        ownedKeys: owned,
       };
     }
 
-    return { predict, seedOf, simulate };
+    return { predict, seedOf, simulate, applyPick };
   }
 
   const api = { PCG32, createPredictor };

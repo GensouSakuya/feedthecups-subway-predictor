@@ -171,6 +171,20 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
 .hist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .hist .chip { font-size: 12.5px; }
 .hist .chip i { font-style: normal; color: var(--muted); }
+.calc { margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
+.calc .cl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
+.calc .cl b { color: var(--accent); font-size: 20px; }
+.calc .cl small { color: var(--muted); font-size: 12.5px; }
+.calc .warn { color: var(--r3); }
+.calc details { margin-top: 8px; font-size: 12.5px; color: var(--muted); line-height: 1.7; }
+.calc summary { cursor: pointer; color: var(--accent2); }
+.calc ul { margin: 4px 0 8px 18px; padding: 0; }
+.calc li b { color: var(--text); font-weight: 600; }
+.pick .pcalc { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 13px; }
+.pick .pcalc b { color: var(--text); }
+.pick .pcalc .dn { color: var(--r1); font-weight: 600; }
+.pick .pcalc .up { color: var(--r3); font-weight: 600; }
+.pick.best { border-color: var(--r1); }
 .sim-note { color: var(--muted); font-size: 12.5px; margin-top: 12px; line-height: 1.7; }
 button.primary { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; border-color: var(--line); color: var(--muted); }
@@ -259,9 +273,11 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
 <div id="tip"></div>
 <script src="data.js"></script>
 <script src="predictor.js"></script>
+<script src="income.js"></script>
 <script>
 (function () {
-  const { predict, seedOf, simulate } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
+  const { predict, seedOf, simulate, applyPick } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
+  const { simulateIncome } = SubwayIncome.createIncome(window.SUBWAY_DATA);
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function copyText(text, done) {
@@ -375,6 +391,56 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
     render();
   }
 
+  const incomeOf = (p, keys) => simulateIncome(p, keys);
+  function cupsText(r) {
+    if (r.impossible) return "无法达成";
+    if (r.reached) return fmtN(r.cups) + " 杯";
+    return "3000 杯内达不到";
+  }
+  function calcBox(p, r) {
+    const list = (arr, withWhy) => arr.length
+      ? "<ul>" + arr.map((c) => "<li><b>" + esc(c.name) + "</b>" + (withWhy ? "：" + esc(c.why) : "") + "</li>").join("") + "</ul>" : "<div>（无）</div>";
+    const gates = [];
+    if (r.gate.quick) gates.push("快速出杯：必须快出，开局连续快出计数预置 50");
+    if (r.gate.extreme) gates.push("极限出杯：必须极限出杯，需要「平行时间」才能同时快出和极限出杯");
+    if (r.gate.jump) gates.push("跳单出杯：必须跳单，第 1 杯没有其它单可跳，无收入；完美的跳单杯会断连击，除非有「跳跃连击」");
+    if (r.gate.crit) gates.push("暴击出杯：必须暴击，每杯收入 = 暴击概率 × 暴击那杯");
+    const head = r.impossible
+      ? '<span class="warn"><b>无法达成</b></span> <small>' + esc(r.note) + "</small>"
+      : "当前卡组：<b>" + (r.reached ? fmtN(r.cups) : "—") + "</b> 杯到满额" +
+        (r.reached ? "" : ' <span class="warn">（3000 杯内达不到）</span>') +
+        " <small>目标 " + fmtN(r.target) + " · 平均每杯 " + fmtN(Math.round(r.avg || 0)) + "</small>";
+    return '<div class="calc"><div class="cl">' + head + "</div>" +
+      "<details><summary>计算假设</summary><ul>" +
+        "<li>每杯都是完美、快出，出杯员压力 0，1 人（卡牌数值 ×2），天数按 7，订单号 = 第几杯</li>" +
+        "<li>菜单里每种饮品概率相同（游戏里没有点单权重），小料不计；只算毛收入（售价 + 小费）</li>" +
+        "<li>暴击、取票器等随机效果取期望；没有跳单词条时默认顺序出杯，没有平行时间就没有极限出杯</li>" +
+        "<li>设备升级、基础卡和 7 个代价、事件都不计</li>" +
+        (r.happy ? "<li>快乐心情：压力全程为 0，加成按开店后经过的小时数算（小费倍率 +3 × 小时）；顾客按营业时间 11:00-20:00 均匀分布，所以「杯数」是满足该分布的一天总杯数</li>" : "") +
+        (gates.length ? "<li>今日词条：" + gates.map(esc).join("；") + "</li>" : "") +
+      "</ul></details>" +
+      "<details><summary>已计入的卡（" + r.cards.active.length + "）</summary>" + list(r.cards.active, false) + "</details>" +
+      "<details><summary>不生效 / 无收入效果（" + r.cards.inactive.length + "）</summary>" + list(r.cards.inactive, true) + "</details>" +
+      "<details><summary>未计入的卡（" + r.cards.unsupported.length + "）</summary>" + list(r.cards.unsupported, true) + "</details></div>";
+  }
+
+  function pickCalc(cur, r) {
+    let main, delta = "";
+    if (r.impossible) main = '<span class="up">无法达成</span>';
+    else if (r.reached) {
+      main = "<b>" + fmtN(r.cups) + "</b> 杯";
+      if (cur.reached) {
+        const d = r.cups - cur.cups;
+        delta = d === 0 ? "（不变）" : d < 0 ? ' <span class="dn">（少 ' + fmtN(-d) + "）</span>" : ' <span class="up">（多 ' + fmtN(d) + "）</span>";
+      } else delta = ' <span class="dn">（现在达不到）</span>';
+    } else {
+      main = "3000 杯内达不到";
+      const d = Math.round((r.avg || 0) - (cur.avg || 0));
+      delta = " · 平均每杯 " + fmtN(Math.round(r.avg || 0)) + (d === 0 ? "" : d > 0 ? ' <span class="dn">（+' + fmtN(d) + "）</span>" : ' <span class="up">（' + fmtN(d) + "）</span>");
+    }
+    return '<div class="pcalc">选它后：' + main + delta + "</div>";
+  }
+
   function renderSim() {
     const p = get(current);
     const st = simulate(p, steps);
@@ -382,6 +448,7 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
     const done = st.history.length + st.totalRerolls;
     if (done < steps.length) { steps = steps.slice(0, done); writeHash(); }
 
+    const cur = incomeOf(p, st.ownedKeys);
     const rk = (c) => '<span class="badge rk">R' + esc(c.rank) + "</span>";
     const head =
       '<h2>20 轮选卡模拟<small>每轮固定消耗 3 个随机数，所以候选是确定的；你的选择只影响后面候选池</small></h2>' +
@@ -399,10 +466,15 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
     } else if (!st.cands.length) {
       body = '<div class="empty">候选池不足 3 张，这一轮没有可选的卡。</div>';
     } else {
+      const res = st.cands.map((c) => incomeOf(p, applyPick(st.ownedKeys, c.key)));
+      const score = (r) => (r.impossible ? Infinity : r.reached ? r.cups : 1e6 - (r.avg || 0));
+      const bestIdx = res.reduce((b, r, i) => (score(r) < score(res[b]) ? i : b), 0);
+      const hasBest = res.some((r) => score(r) !== score(res[0]));
       body = '<div class="picks">' + st.cands.map((c, i) =>
-        '<button class="pick" data-i="' + i + '"><div class="pn">' + esc(c.name) + " " + rk(c) +
+        '<button class="pick' + (hasBest && i === bestIdx ? " best" : "") + '" data-i="' + i + '"><div class="pn">' + esc(c.name) + " " + rk(c) +
           ' <span class="badge">权重 ' + c.weight + "</span>" + (c.upgrade ? ' <span class="badge up">升级 ' + esc(c.upgrade) + "</span>" : "") +
         '</div><div class="pi">' + esc(c.info) + "</div>" +
+        pickCalc(cur, res[i]) +
         (c.next ? '<div class="pnext">选它后下一轮：' + (c.next.length ? c.next.map((n) => "<b>" + esc(n.name) + "</b>").join("、") : "无") + "</div>" : "") +
         "</button>").join("") + "</div>" +
         '<div style="margin-top:12px"><button id="simReroll"' + (st.canReroll ? "" : " disabled") + ">🎲 重抽（" + st.rerollCost + " 资金）</button> " +
@@ -416,7 +488,7 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
           '<span class="chip"' + tipAttr(h.name, h.info, h.upgrade ? "升级 " + h.upgrade : "R" + h.rank) + ">" + h.round + ". " + esc(h.name) + (h.upgrade ? " ↑" : "") + (h.rerolls ? ' <i>重抽×' + h.rerolls + "</i>" : "") + "</span>").join("") + "</div>"
       : "";
 
-    $("simPanel").innerHTML = head + body + hist +
+    $("simPanel").innerHTML = head + calcBox(p, cur) + body + hist +
       '<div class="sim-note">重抽会再消耗 3 个随机数，后面每一轮的候选都会跟着变；费用公式 int(第 n 次 × 0.03 × (起始资金 + 1000))，每轮重新从第 1 次算起，所有重抽的累计花费不能超过起始资金。' +
       "「放弃」是退出整局，不是跳过这一轮。若中途读档继续，随机数状态不会恢复，之后的候选和这里不一致。</div>";
 
