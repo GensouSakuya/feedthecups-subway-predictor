@@ -73,6 +73,10 @@
   const NIGHT_SHIFT = ["夜班偷懒", "夜班偷懒+", "夜班偷懒++"];
 
   const GIFT_ROUNDS = 20; // DayInfoUI.gd:172  cur_Gift = 20
+  // 绿钞票（HomeMoney）结算：GameEndUI.gd Mult_Logic。地铁里倍率按人数查表，
+  // 通关（GameOverType == 0）上限 ×3，未通关上限 ÷2。
+  const REWARD_RATE_CLEAR = { 1: 2, 2: 1.5, 3: 1.1, 4: 0.8 }; // %
+  const REWARD_RATE_FAIL = { 1: 1, 2: 0.75, 3: 0.55, 4: 0.4 };
   const OPEN_TIME = 11;
   const CLOSE_TIME = 20;
   const RANDOM_UPDATES = 8;
@@ -104,6 +108,26 @@
       const c = cardByKey.get(key);
       return c ? { key, name: c.name, info: c.info } : { key, name: key, info: "" };
     };
+
+    // _value = int(rate / 100 * 营业额)，达到上限所需的最小营业额
+    function revenueForCap(cap, rate) {
+      if (cap <= 0) return 0;
+      let n = Math.ceil((cap * 100) / rate);
+      while (n > 0 && Math.trunc((rate / 100) * (n - 1)) >= cap) n--;
+      while (Math.trunc((rate / 100) * n) < cap) n++;
+      return n;
+    }
+    function rewardOf(scene) {
+      const max = toInt(scene.HomeMoneyMax);
+      const rows = (table, cap) => [1, 2, 3, 4].map((players) => ({ players, rate: table[players], need: revenueForCap(cap, table[players]) }));
+      const clearCap = max * 3;
+      const failCap = Math.trunc(max / 2);
+      return {
+        max,
+        clear: { cap: clearCap, rows: rows(REWARD_RATE_CLEAR, clearCap) },
+        fail: { cap: failCap, rows: rows(REWARD_RATE_FAIL, failCap) },
+      };
+    }
 
     function seedOf(y, m, d) {
       return Number(String(y) + String(m) + String(d));
@@ -264,6 +288,7 @@
           machines: scene.Machine,
           season: scene.Season,
         },
+        reward: rewardOf(scene),
         devils: devils.map((k) => ({
           key: k,
           name: k.replace(/^难度-/, ""),
