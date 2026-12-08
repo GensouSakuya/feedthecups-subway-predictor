@@ -248,7 +248,9 @@
       const drinks = pred.menu.map((f) => ({ price: f.price, rank: f.rank }));
       const N = drinks.length;
       const cls = classify(ownedKeys, K, gate);
-      const result = { target, maxCups, gate, cards: cls, cups: null, reached: false, total: 0, samples: [], note: "" };
+      // 基础连击 = 开局连击（永生花、气球+，GameUI.gd:1097-1133），取票器的随机 +1 不计；最大连击 = 上限（GameLogic.gd:1869-1891）
+      const comboBase = Math.min(K.comboCap, K.yongsheng + K.qiqiu);
+      const result = { target, maxCups, gate, comboBase, comboMax: K.comboCap, cards: cls, cups: null, reached: false, total: 0, samples: [], note: "" };
       if (!N) { result.note = "菜单为空"; return result; }
 
       const slow = K.parallel; // IsSlow：默认全部快出，只有平行时间才会同时触发极限出杯

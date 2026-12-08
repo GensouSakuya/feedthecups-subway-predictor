@@ -411,6 +411,8 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
         (r.reached ? "" : ' <span class="warn">（3000 杯内达不到）</span>') +
         " <small>目标 " + fmtN(r.target) + " · 平均每杯 " + fmtN(Math.round(r.avg || 0)) + "</small>";
     return '<div class="calc"><div class="cl">' + head + "</div>" +
+      '<div class="cl"><small>基础连击数 <b style="font-size:15px">' + r.comboBase + "</b>（开局连击，永生花、气球+）· 最大连击数 <b style=\"font-size:15px\">" + r.comboMax +
+      "</b>（99 + 取票器 + 每张连击上限卡 100）</small></div>" +
       "<details><summary>计算假设</summary><ul>" +
         "<li>每杯都是完美、快出，出杯员压力 0，1 人（卡牌数值 ×2），天数按 7，订单号 = 第几杯</li>" +
         "<li>菜单里每种饮品概率相同（游戏里没有点单权重），小料不计；只算毛收入（售价 + 小费）</li>" +
