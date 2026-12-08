@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地铁挑战预测 · Feed The Cups</title>
+<style>
+:root {
+  --bg: #0f1420;
+  --bg2: #151b2b;
+  --card: #1a2133;
+  --card2: #20293e;
+  --line: #2a3450;
+  --text: #e8ecf6;
+  --muted: #8d98b5;
+  --accent: #4fd1c5;
+  --accent2: #7c9cff;
+  --r1: #5ad28a;
+  --r2: #f2b84b;
+  --r3: #ff6b6b;
+  --new: #ff9f6b;
+  --radius: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  line-height: 1.5;
+  background:
+    radial-gradient(900px 400px at 10% -10%, rgba(124,156,255,.14), transparent 60%),
+    radial-gradient(800px 380px at 95% 0%, rgba(79,209,197,.10), transparent 60%),
+    var(--bg);
+  min-height: 100vh;
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+header h1 span { color: var(--accent); }
+header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+
+.panel {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px 20px;
+}
+.panel h2 {
+  margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--muted);
+  display: flex; align-items: center; gap: 8px; letter-spacing: .5px;
+}
+.panel h2::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--accent); }
+.panel h2 small { font-weight: 400; margin-left: auto; font-size: 12px; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 22px 0 14px; }
+.controls .grow { flex: 1; }
+button, input, select {
+  font: inherit; color: var(--text); background: var(--card2);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; outline: none;
+}
+button { cursor: pointer; transition: .15s; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+input:focus, select:focus { border-color: var(--accent2); }
+input[type=date] { color-scheme: dark; }
+.seed { color: var(--muted); font-size: 13px; }
+.seed b { color: var(--accent2); font-weight: 600; font-variant-numeric: tabular-nums; }
+.warn { color: var(--r2); }
+
+.hero {
+  display: grid; grid-template-columns: 1.3fr 1fr; gap: 16px; margin-bottom: 16px;
+}
+.hero-main {
+  background: linear-gradient(135deg, #243056, #1a2540 55%, #18313a);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px;
+  position: relative; overflow: hidden;
+}
+.hero-main::after {
+  content: "🚇"; position: absolute; right: 18px; bottom: -14px; font-size: 96px; opacity: .10;
+}
+.hero-main .label { color: var(--muted); font-size: 13px; }
+.hero-main .level { font-size: 38px; font-weight: 700; margin: 2px 0 10px; }
+.hero-main .level small { font-size: 15px; font-weight: 500; color: var(--accent); margin-left: 10px; }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 22px; }
+.stat .k { color: var(--muted); font-size: 12px; }
+.stat .v { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.event-box { display: flex; flex-direction: column; justify-content: center; gap: 6px; }
+.event-box .name { font-size: 24px; font-weight: 700; color: var(--accent); }
+.event-box .info { color: var(--text); opacity: .85; font-size: 14px; }
+
+.grid { display: grid; grid-template-columns: repeat(12, 1fr); gap: 16px; }
+.c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; }
+.c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+
+.row { padding: 8px 0; border-top: 1px dashed var(--line); }
+.row:first-child { border-top: 0; padding-top: 0; }
+.row .t { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row .d { color: var(--muted); font-size: 13px; margin-top: 2px; white-space: pre-line; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  background: var(--card2); border: 1px solid var(--line); border-radius: 999px;
+  padding: 4px 12px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center;
+}
+.chip.up { border-color: rgba(79,209,197,.5); color: var(--accent); }
+.badge {
+  font-size: 11px; padding: 1px 7px; border-radius: 6px; font-weight: 600;
+  background: rgba(124,156,255,.18); color: var(--accent2);
+}
+.badge.new { background: rgba(255,159,107,.2); color: var(--new); }
+.badge.up { background: rgba(79,209,197,.2); color: var(--accent); }
+.badge.dup { background: rgba(141,152,181,.2); color: var(--muted); }
+.sub { color: var(--muted); font-size: 12px; margin: 12px 0 8px; }
+.sub:first-of-type { margin-top: 0; }
+
+.rank-cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.rank-col h3 { margin: 0 0 8px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+.dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+.r1 .dot { background: var(--r1); } .r2 .dot { background: var(--r2); } .r3 .dot { background: var(--r3); }
+.r1 h3 { color: var(--r1); } .r2 h3 { color: var(--r2); } .r3 h3 { color: var(--r3); }
+.ch { background: var(--card2); border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; border-left: 3px solid var(--line); }
+.r1 .ch { border-left-color: var(--r1); } .r2 .ch { border-left-color: var(--r2); } .r3 .ch { border-left-color: var(--r3); }
+.ch .n { font-weight: 600; font-size: 14px; }
+.ch .i { color: var(--muted); font-size: 12.5px; white-space: pre-line; }
+
+.cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.cg { background: var(--card2); border-radius: 10px; padding: 8px 12px; }
+.cg .n { font-weight: 600; font-size: 13.5px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.cg .i { color: var(--muted); font-size: 12px; white-space: pre-line; }
+
+.strip { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.day {
+  background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+  cursor: pointer; transition: .15s; min-width: 0;
+}
+.day:hover { border-color: var(--accent2); transform: translateY(-2px); }
+.day.sel { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.day .dd { font-size: 12px; color: var(--muted); }
+.day .ll { font-weight: 700; margin: 2px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day .ee { font-size: 12px; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.day .pk { font-size: 12px; color: var(--muted); }
+
+.search { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.search input { flex: 1; min-width: 220px; }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+tr.hit { cursor: pointer; }
+tr.hit:hover td { background: rgba(124,156,255,.08); }
+mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3px; padding: 0 2px; }
+.empty { color: var(--muted); padding: 14px 0; }
+
+.foot { color: var(--muted); font-size: 12.5px; margin-top: 22px; line-height: 1.8; }
+.foot b { color: var(--text); }
+
+@media (max-width: 900px) {
+  .hero { grid-template-columns: 1fr; }
+  .c4, .c5, .c6, .c7, .c8 { grid-column: span 12; }
+  .rank-cols { grid-template-columns: 1fr; }
+  .strip { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🚇 地铁挑战<span>预测</span></h1>
+    <p>「指定」模式的关卡、难度词条、事件、预发升级、代价、配方，由日期种子推出，不是随机的。</p>
+  </header>
+
+  <div class="controls">
+    <button id="prev" title="前一天">◀</button>
+    <input type="date" id="date">
+    <button id="next" title="后一天">▶</button>
+    <button id="today">今天 (UTC)</button>
+    <span class="grow"></span>
+    <span class="seed" id="seedInfo"></span>
+  </div>
+
+  <div id="main"></div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>未来 14 天<small>点击跳转</small></h2>
+    <div class="strip" id="strip"></div>
+  </div>
+
+  <div class="panel" style="margin-top:16px">
+    <h2>找日子<small>从所选日期往后查</small></h2>
+    <div class="search">
+      <input id="q" placeholder="输入关卡 / 难度词条 / 事件 / 卡牌 / 代价 / 配方，多个词用空格（同时满足）">
+      <select id="range">
+        <option value="90">未来 90 天</option>
+        <option value="365" selected>未来 1 年</option>
+        <option value="730">未来 2 年</option>
+      </select>
+    </div>
+    <div id="results"><div class="empty">例如：<b>酒吧</b>　<b>陨石 快速出杯</b>　<b>自检狂</b>　<b>风和日丽</b></div></div>
+  </div>
+
+  <div class="foot">
+    <div><b>日期按 UTC 计算</b>（游戏用 Steam 服务器时间）。北京时间每天 08:00 换日。</div>
+    <div><b>种子不补零：</b>2026-1-28 和 2026-12-8 都是 <b>2026128</b>，这样的两天内容完全相同；页面会在顶部提示。</div>
+    <div><b>只预测「指定」模式。</b>「随机」模式的种子来自存档里保存的随机数状态，无法按日期推出。</div>
+    <div><b>需要核对：</b>本工具按反编译代码复现，未在游戏里对照验证。请用今天游戏里看到的关卡、高峰时间、事件比对一次，不一致就说明某个假设不成立。</div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="predictor.js"></script>
+<script>
+(function () {
+  const { predict, seedOf } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+  const pad = (n) => String(n).padStart(2, "0");
+  const cache = new Map();
+
+  const fmt = (dt) => dt.getUTCFullYear() + "-" + pad(dt.getUTCMonth() + 1) + "-" + pad(dt.getUTCDate());
+  const parse = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  };
+  const addDays = (dt, n) => new Date(dt.getTime() + n * 86400000);
+  const get = (dt) => {
+    const k = fmt(dt);
+    if (!cache.has(k)) cache.set(k, predict(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate()));
+    return cache.get(k);
+  };
+  const levelText = (p) => p.level + (p.variant ? "（外观 " + p.variant + "）" : "");
+
+  let current = null;
+
+  function select(dt) {
+    current = dt;
+    $("date").value = fmt(dt);
+    history.replaceState(null, "", "#" + fmt(dt));
+    render();
+  }
+
+  function sameSeed(dt) {
+    const s = seedOf(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+    const out = [];
+    for (let m = 1; m <= 12; m++) {
+      for (let d = 1; d <= 31; d++) {
+        const x = new Date(Date.UTC(dt.getUTCFullYear(), m - 1, d));
+        if (x.getUTCMonth() !== m - 1) continue;
+        if (fmt(x) !== fmt(dt) && seedOf(x.getUTCFullYear(), m, d) === s) out.push(fmt(x));
+      }
+    }
+    return out;
+  }
+
+  function cardGrid(list) {
+    return '<div class="cards-grid">' + list.map((c) =>
+      '<div class="cg"><div class="n">' + esc(c.name) + (c.badge ? ' <span class="badge ' + c.badgeClass + '">' + c.badge + "</span>" : "") +
+      '</div><div class="i">' + esc(c.info) + "</div></div>").join("") + "</div>";
+  }
+
+  function render() {
+    const p = get(current);
+    const same = sameSeed(current);
+    $("seedInfo").innerHTML = "种子 <b>" + p.seed + "</b>" +
+      (same.length ? ' · <span class="warn">与 ' + same.join("、") + " 同种子</span>" : "");
+
+    const randomByPick = new Map();
+    p.randomCards.forEach((d) => randomByPick.set(d.pick, d.result));
+    const finalRandom = p.finalCards.slice(p.deviceCards.length + 1).map((c) => {
+      const base = c.key.replace(/\+$/, "");
+      const dr = p.randomCards.filter((x) => x.pick === base).length;
+      return Object.assign({}, c, dr > 1 ? { badge: "抽中 " + dr + " 次", badgeClass: "up" } : {});
+    });
+
+    const devils = p.devils.map((d) =>
+      '<div class="row"><div class="t">' + esc(d.name) +
+      (d.added ? ' <span class="badge new">今日抽到</span>' : ' <span class="badge">关卡自带</span>') +
+      '</div><div class="d">' + esc(d.info) + "</div></div>").join("");
+
+    const rankCols = [1, 2, 3].map((r) =>
+      '<div class="rank-col r' + r + '"><h3><span class="dot"></span>' + ["", "一档", "二档", "三档"][r] + "</h3>" +
+      p.challenges.filter((c) => c.rank === r).map((c) =>
+        '<div class="ch"><div class="n">' + esc(c.name) + '</div><div class="i">' + esc(c.info) + "</div></div>").join("") +
+      "</div>").join("");
+
+    const formulaChip = (f) => '<span class="chip">' + esc(f.key) + (f.rank ? ' <span class="badge">R' + f.rank + "</span>" : "") + "</span>";
+
+    $("main").innerHTML =
+      '<div class="hero">' +
+        '<div class="hero-main"><div class="label">' + p.date.y + "-" + pad(p.date.m) + "-" + pad(p.date.d) +
+          " · 周" + WEEK[current.getUTCDay()] + '</div><div class="level">' + esc(p.level) +
+          (p.variant ? "<small>外观 " + p.variant + "</small>" : "") + "</div>" +
+          '<div class="stats">' +
+            '<div class="stat"><div class="k">起始资金</div><div class="v">' + p.scene.funds + "</div></div>" +
+            '<div class="stat"><div class="k">日租</div><div class="v">' + p.scene.rent + "</div></div>" +
+            '<div class="stat"><div class="k">高峰时段</div><div class="v">' + p.peak + ":00</div></div>" +
+            '<div class="stat"><div class="k">营业</div><div class="v">11:00–20:00</div></div>' +
+            '<div class="stat"><div class="k">菜单数量</div><div class="v">' + p.menu.length + "</div></div>" +
+          "</div></div>" +
+        '<div class="panel event-box"><div class="label" style="color:var(--muted);font-size:13px">今日事件</div>' +
+          '<div class="name">' + esc(p.event.name) + '</div><div class="info">' + esc(p.event.info) + "</div></div>" +
+      "</div>" +
+      '<div class="grid">' +
+        '<div class="panel c5"><h2>难度词条<small>' + p.devils.length + " 条</small></h2>" + devils +
+          (p.devils.length >= 2 ? '<div class="sub" style="margin-top:12px">词条 ≥ 2 条：不可保存进度</div>' : "") + "</div>" +
+        '<div class="panel c7"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
+        '<div class="panel c12"><h2>预发升级<small>开局即拥有 · 之后还有 20 轮选卡（3 选 1，无法预测）</small></h2>' +
+          '<div class="sub">设备升级（关卡里有什么设备给什么）</div>' +
+          '<div class="chips">' + p.deviceCards.map((c) => '<span class="chip up" title="' + esc(c.info) + '">' + esc(c.name) + "</span>").join("") +
+            '<span class="chip up" title="' + esc(p.table.info) + '">' + esc(p.table.name) + "</span></div>" +
+          '<div class="sub">随机 8 次（抽到重复自动升级成 +）</div>' +
+          cardGrid(finalRandom) + "</div>" +
+        '<div class="panel c12"><h2>配方<small>菜单 ' + p.menu.length + " 个" + (p.extras.length ? " · 小料 " + p.extras.length + " 个" : "") + "</small></h2>" +
+          '<div class="chips">' + p.menu.map(formulaChip).join("") + "</div>" +
+          (p.extras.length ? '<div class="sub">小料</div><div class="chips">' + p.extras.map(formulaChip).join("") + "</div>" : "") +
+        "</div>" +
+      "</div>";
+
+    renderStrip();
+  }
+
+  function renderStrip() {
+    $("strip").innerHTML = Array.from({ length: 14 }, (_, i) => {
+      const dt = addDays(current, i);
+      const p = get(dt);
+      return '<div class="day' + (i === 0 ? " sel" : "") + '" data-d="' + fmt(dt) + '">' +
+        '<div class="dd">' + fmt(dt).slice(5) + " 周" + WEEK[dt.getUTCDay()] + '</div>' +
+        '<div class="ll">' + esc(p.level) + '</div>' +
+        '<div class="ee">' + esc(p.event.name) + '</div>' +
+        '<div class="pk">高峰 ' + p.peak + ":00</div></div>";
+    }).join("");
+    $("strip").querySelectorAll(".day").forEach((el) => el.addEventListener("click", () => select(parse(el.dataset.d))));
+  }
+
+  // ---- 搜索 ----
+  function haystack(p) {
+    return [
+      levelText(p), p.level,
+      p.devils.map((d) => d.name).join(" "),
+      p.event.name,
+      p.finalCards.map((c) => c.name).join(" "),
+      p.challenges.map((c) => c.name).join(" "),
+      p.menu.map((f) => f.key).join(" "),
+      p.extras.map((f) => f.key).join(" "),
+    ].join(" | ");
+  }
+  function hl(text, terms) {
+    let out = esc(text);
+    terms.forEach((t) => {
+      if (!t) return;
+      const re = new RegExp(t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      out = out.replace(re, (m) => "<mark>" + m + "</mark>");
+    });
+    return out;
+  }
+  function search() {
+    const terms = $("q").value.trim().split(/\s+/).filter(Boolean);
+    const box = $("results");
+    if (!terms.length) {
+      box.innerHTML = '<div class="empty">例如：<b>酒吧</b>　<b>陨石 快速出杯</b>　<b>自检狂</b>　<b>风和日丽</b></div>';
+      return;
+    }
+    const days = +$("range").value;
+    const rows = [];
+    for (let i = 0; i < days; i++) {
+      const dt = addDays(current, i);
+      const p = get(dt);
+      const h = haystack(p).toLowerCase();
+      if (terms.every((t) => h.includes(t.toLowerCase()))) rows.push({ dt, p });
+    }
+    if (!rows.length) { box.innerHTML = '<div class="empty">这段时间里没有同时满足的日子。</div>'; return; }
+    const shown = rows.slice(0, 80);
+    box.innerHTML =
+      '<div class="sub" style="margin-top:0">共 ' + rows.length + " 天" + (rows.length > shown.length ? "，仅显示前 " + shown.length + " 天" : "") + "</div>" +
+      "<table><thead><tr><th>日期</th><th>关卡</th><th>难度词条</th><th>事件</th><th>匹配</th></tr></thead><tbody>" +
+      shown.map(({ dt, p }) => {
+        const matched = [];
+        p.finalCards.forEach((c) => { if (terms.some((t) => c.name.toLowerCase().includes(t.toLowerCase()))) matched.push(c.name); });
+        p.challenges.forEach((c) => { if (terms.some((t) => c.name.toLowerCase().includes(t.toLowerCase()))) matched.push(c.name); });
+        p.menu.concat(p.extras).forEach((f) => { if (terms.some((t) => f.key.toLowerCase().includes(t.toLowerCase()))) matched.push(f.key); });
+        return '<tr class="hit" data-d="' + fmt(dt) + '"><td>' + fmt(dt) + " 周" + WEEK[dt.getUTCDay()] + "</td><td>" + hl(levelText(p), terms) +
+          "</td><td>" + hl(p.devils.map((d) => d.name).join("、"), terms) + "</td><td>" + hl(p.event.name, terms) +
+          "</td><td>" + hl(matched.slice(0, 6).join("、"), terms) + "</td></tr>";
+      }).join("") + "</tbody></table>";
+    box.querySelectorAll("tr.hit").forEach((el) => el.addEventListener("click", () => { select(parse(el.dataset.d)); window.scrollTo({ top: 0, behavior: "smooth" }); }));
+  }
+
+  // ---- 事件 ----
+  $("date").addEventListener("change", (e) => { const dt = parse(e.target.value); if (dt) select(dt); });
+  $("prev").addEventListener("click", () => select(addDays(current, -1)));
+  $("next").addEventListener("click", () => select(addDays(current, 1)));
+  $("today").addEventListener("click", () => {
+    const n = new Date();
+    select(new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())));
+  });
+  let timer = null;
+  $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 250); });
+  $("range").addEventListener("change", search);
+
+  const fromHash = parse(location.hash.slice(1));
+  if (fromHash) select(fromHash); else $("today").click();
+})();
+</script>
+</body>
+</html>
