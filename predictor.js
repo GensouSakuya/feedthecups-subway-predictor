@@ -23,6 +23,12 @@
       this.state = (this.state + (BigInt(seed) & MASK64)) & MASK64;
       this.next();
     }
+    clone() {
+      const c = Object.create(PCG32.prototype);
+      c.state = this.state;
+      c.inc = this.inc;
+      return c;
+    }
     next() {
       const old = this.state;
       this.state = (old * PCG_MULT + this.inc) & MASK64;
@@ -66,6 +72,7 @@
   ];
   const NIGHT_SHIFT = ["夜班偷懒", "夜班偷懒+", "夜班偷懒++"];
 
+  const GIFT_ROUNDS = 20; // DayInfoUI.gd:172  cur_Gift = 20
   const OPEN_TIME = 11;
   const CLOSE_TIME = 20;
   const RANDOM_UPDATES = 8;
@@ -271,10 +278,156 @@
         challenges,
         menu: menu.map(formulaName),
         extras: extras.map(formulaName),
+        rngAfter: rng, // 关卡生成完后的随机数状态，选卡模拟从这里接着抽（不要直接改它，用 clone()）
       };
     }
 
-    return { predict, seedOf };
+    // ---- 20 轮选卡 ----
+    // 复现 Card.call_new_Reward（候选池和权重）和 RewardUI._RandomList（加权不放回抽 3 张）
+    const rankIdx = (r) => (/^[1-9]$/.test(r) ? parseInt(r, 10) : 0);
+
+    function rewardPool(owned, sceneKey) {
+      const machines = sceneByKey.get(sceneKey).Machine;
+      const counts = new Array(10).fill(0);
+      for (const name of owned) {
+        const c = cardByKey.get(name);
+        if (!c) continue;
+        const base = c.UnlockType === "升级" ? 3 : 1;
+        counts[rankIdx(c.Rank)] += base;
+        if (c.UnlockType === "条件" && c.Rank !== c.SpecialAni) counts[rankIdx(c.SpecialAni)] += base;
+      }
+      counts[0] = 0;
+      const ownedSet = new Set(owned);
+      const pool = [];
+      for (const c of data.cards) {
+        if (c.MainType !== "1") continue;
+        if (ownedSet.has(c.key) || ownedSet.has(c.key + "+")) continue;
+        switch (c.UnlockType) {
+          case "条件": {
+            const n1 = counts[rankIdx(c.Rank)];
+            const n2 = counts[rankIdx(c.SpecialAni)];
+            if (c.Rank === c.SpecialAni) {
+              if (n1 > 1) pool.push({ key: c.key, weight: Math.min(n1, 4) });
+            } else if (n1 > 0 && n2 > 0) {
+              pool.push({ key: c.key, weight: Math.min(n1 + n2, 4) });
+            }
+            break;
+          }
+          case "升级":
+            if (ownedSet.has(c.UnlockValue)) pool.push({ key: c.key, weight: 2 });
+            break;
+          case "设备":
+            if (machines.includes(c.UnlockValue)) pool.push({ key: c.key, weight: 2 });
+            break;
+          case "关闭":
+          case "EGG":
+          case "有小料": // 依赖 cur_Extra，MainType 1 里没有这类卡
+            break;
+          default:
+            pool.push({ key: c.key, weight: 2 });
+        }
+      }
+      return pool;
+    }
+
+    // rng 会被推进（每轮固定消耗 3 个 randi，候选池大于 2 张时）
+    function drawThree(pool, rng) {
+      const left = pool.slice();
+      let total = left.reduce((a, e) => a + e.weight, 0);
+      const out = [];
+      if (left.length > 2) {
+        for (let i = 0; i < 3; i++) {
+          let rand = rng.next() % total;
+          for (let j = 0; j < left.length; j++) {
+            if (rand > left[j].weight) {
+              rand -= left[j].weight;
+            } else {
+              out.push(left[j]);
+              total -= left[j].weight;
+              left.splice(j, 1);
+              break;
+            }
+          }
+        }
+      }
+      return out;
+    }
+
+    function applyPick(owned, key) {
+      const c = cardByKey.get(key);
+      const next = owned.slice();
+      if (c && c.UnlockType === "升级" && next.includes(c.UnlockValue)) removeFirst(next, c.UnlockValue);
+      next.push(key);
+      return next;
+    }
+
+    const cardView = (e) => {
+      const c = cardByKey.get(e.key) || {};
+      return { key: e.key, name: c.name || e.key, info: c.info || "", rank: c.Rank || "", weight: e.weight, upgrade: c.UnlockType === "升级" ? c.UnlockValue : "" };
+    };
+
+    /*
+     * 按 steps 重放选卡过程。steps 里每项是 0/1/2（选第几张）或 "r"（花钱重抽）。
+     */
+    function simulate(pred, steps) {
+      let owned = pred.finalCards.map((c) => c.key);
+      const rng = pred.rngAfter.clone();
+      const history = [];
+      let round = 0;
+      let rerolls = 0;
+      let spent = 0; // 重抽累计花费，不能超过当日起始资金
+      let totalRerolls = 0;
+      const budget = pred.scene.funds;
+      const nextCost = () => Math.trunc((rerolls + 1) * 0.03 * (budget + 1000));
+      let cands = drawThree(rewardPool(owned, pred.level), rng);
+      for (const t of steps) {
+        if (round >= GIFT_ROUNDS) break;
+        if (t === "r") {
+          const cost = nextCost();
+          if (spent + cost > budget) break; // 钱不够，这一步无效
+          spent += cost;
+          rerolls++;
+          totalRerolls++;
+          cands = drawThree(rewardPool(owned, pred.level), rng);
+        } else {
+          const e = cands[t];
+          if (!e) break;
+          history.push(Object.assign(cardView(e), { round: round + 1, rerolls }));
+          owned = applyPick(owned, e.key);
+          round++;
+          rerolls = 0;
+          if (round < GIFT_ROUNDS) cands = drawThree(rewardPool(owned, pred.level), rng);
+          else cands = [];
+        }
+      }
+      const finished = round >= GIFT_ROUNDS;
+      const view = cands.map((e) => {
+        const view1 = cardView(e);
+        if (!finished) {
+          // 预览：选它之后下一轮会出现什么
+          const r2 = rng.clone();
+          const o2 = applyPick(owned, e.key);
+          view1.next = round + 1 < GIFT_ROUNDS ? drawThree(rewardPool(o2, pred.level), r2).map(cardView) : [];
+        }
+        return view1;
+      });
+      return {
+        round: round + 1,
+        rounds: GIFT_ROUNDS,
+        finished,
+        history,
+        cands: view,
+        rerolls,
+        rerollCost: nextCost(),
+        spent,
+        budget,
+        totalRerolls,
+        canReroll: !finished && cands.length > 0 && spent + nextCost() <= budget,
+        owned: owned.map((k) => cardView({ key: k, weight: 0 })),
+      };
+    }
+
+    return { predict, seedOf, simulate };
   }
 
   const api = { PCG32, createPredictor };

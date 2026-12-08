@@ -150,6 +150,32 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
 .foot { color: var(--muted); font-size: 12.5px; margin-top: 22px; line-height: 1.8; }
 .foot b { color: var(--text); }
 
+
+.sim-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.sim-head .round { font-size: 15px; font-weight: 600; }
+.sim-head .round b { color: var(--accent); font-size: 20px; }
+.sim-head .grow { flex: 1; }
+.sim-bar { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; margin-bottom: 14px; }
+.sim-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pick {
+  text-align: left; padding: 14px 16px; border-radius: 12px; background: var(--card2);
+  border: 1px solid var(--line); cursor: pointer; display: block; width: 100%; color: var(--text);
+}
+.pick:hover { border-color: var(--accent); }
+.pick .pn { font-weight: 700; font-size: 16px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.pick .pi { color: var(--muted); font-size: 13px; margin-top: 6px; white-space: pre-line; }
+.pick .pnext { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12px; color: var(--muted); }
+.pick .pnext b { color: var(--accent2); font-weight: 600; }
+.badge.rk { background: rgba(242,184,75,.16); color: var(--r2); }
+.hist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.hist .chip { font-size: 12.5px; }
+.hist .chip i { font-style: normal; color: var(--muted); }
+.sim-note { color: var(--muted); font-size: 12.5px; margin-top: 12px; line-height: 1.7; }
+button.primary { border-color: var(--accent); color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; border-color: var(--line); color: var(--muted); }
+@media (max-width: 900px) { .picks { grid-template-columns: 1fr; } }
+
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; }
   .c4, .c5, .c6, .c7, .c8 { grid-column: span 12; }
@@ -197,7 +223,7 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
   <div class="foot">
     <div><b>日期按 UTC 计算</b>（游戏用 Steam 服务器时间）。北京时间每天 08:00 换日。</div>
     <div><b>种子不补零：</b>2026-1-28 和 2026-12-8 都是 <b>2026128</b>，这样的两天内容完全相同；页面会在顶部提示。</div>
-    <div><b>只预测「指定」模式。</b>「随机」模式的种子来自存档里保存的随机数状态，无法按日期推出。</div>
+    <div><b>只预测「指定」模式。</b></div>
     <div><b>需要核对：</b>本工具按反编译代码复现，未在游戏里对照验证。请用今天游戏里看到的关卡、高峰时间、事件比对一次，不一致就说明某个假设不成立。</div>
   </div>
 </div>
@@ -206,9 +232,20 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
 <script src="predictor.js"></script>
 <script>
 (function () {
-  const { predict, seedOf } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
+  const { predict, seedOf, simulate } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  function copyText(text, done) {
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch (e) { /* 忽略 */ }
+      document.body.removeChild(ta); done();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
   const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
   const pad = (n) => String(n).padStart(2, "0");
   const cache = new Map();
@@ -227,12 +264,83 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
   const levelText = (p) => p.level + (p.variant ? "（外观 " + p.variant + "）" : "");
 
   let current = null;
+  let steps = []; // 选卡过程：0/1/2 = 选第几张，"r" = 重抽
 
-  function select(dt) {
+  function writeHash() {
+    history.replaceState(null, "", "#" + fmt(current) + (steps.length ? "&p=" + steps.join("") : ""));
+  }
+  function parseHash(h) {
+    const m = /^#?(\d{4}-\d{2}-\d{2})(?:&p=([012r]*))?$/.exec(h);
+    if (!m) return null;
+    const dt = parse(m[1]);
+    return dt ? { dt, steps: m[2] ? m[2].split("").map((c) => (c === "r" ? "r" : +c)) : [] } : null;
+  }
+
+  function select(dt, newSteps) {
     current = dt;
+    steps = newSteps || [];
     $("date").value = fmt(dt);
-    history.replaceState(null, "", "#" + fmt(dt));
+    writeHash();
     render();
+  }
+
+  function renderSim() {
+    const p = get(current);
+    const st = simulate(p, steps);
+    // 超出范围的 steps（比如链接被改过）直接截断
+    const done = st.history.length + st.totalRerolls;
+    if (done < steps.length) { steps = steps.slice(0, done); writeHash(); }
+
+    const rk = (c) => '<span class="badge rk">R' + esc(c.rank) + "</span>";
+    const head =
+      '<h2>20 轮选卡模拟<small>每轮固定消耗 3 个随机数，所以候选是确定的；你的选择只影响后面候选池</small></h2>' +
+      '<div class="sim-head"><div class="round">' + (st.finished ? "已完成 <b>20</b> / 20 轮" : "第 <b>" + st.round + "</b> / " + st.rounds + " 轮") + "</div>" +
+        '<span class="grow"></span>' +
+        '<button id="simUndo"' + (steps.length ? "" : " disabled") + ">↶ 撤销</button>" +
+        '<button id="simReset"' + (steps.length ? "" : " disabled") + ">重置</button>" +
+        '<button id="simDeck" class="primary"' + (st.history.length ? "" : " disabled") + ">复制卡组</button>" +
+        '<button id="simCopy">复制方案链接</button></div>' +
+      '<div class="sim-bar"><i style="width:' + (st.history.length / st.rounds * 100) + '%"></i></div>';
+
+    let body;
+    if (st.finished) {
+      body = '<div class="empty">20 轮选完了。下面是你选的卡，可以复制方案链接分享。</div>';
+    } else if (!st.cands.length) {
+      body = '<div class="empty">候选池不足 3 张，这一轮没有可选的卡。</div>';
+    } else {
+      body = '<div class="picks">' + st.cands.map((c, i) =>
+        '<button class="pick" data-i="' + i + '"><div class="pn">' + esc(c.name) + " " + rk(c) +
+          ' <span class="badge">权重 ' + c.weight + "</span>" + (c.upgrade ? ' <span class="badge up">升级 ' + esc(c.upgrade) + "</span>" : "") +
+        '</div><div class="pi">' + esc(c.info) + "</div>" +
+        (c.next ? '<div class="pnext">选它后下一轮：' + (c.next.length ? c.next.map((n) => "<b>" + esc(n.name) + "</b>").join("、") : "无") + "</div>" : "") +
+        "</button>").join("") + "</div>" +
+        '<div style="margin-top:12px"><button id="simReroll"' + (st.canReroll ? "" : " disabled") + ">🎲 重抽（" + st.rerollCost + " 资金）</button> " +
+        '<span class="seed">重抽累计 <b>' + st.spent + "</b> / 起始资金 <b>" + st.budget + "</b>" +
+        (st.rerolls ? " · 本轮已重抽 " + st.rerolls + " 次" : "") +
+        (st.canReroll ? "" : ' · <span class="warn">资金不足，不能再重抽</span>') + "</span></div>";
+    }
+
+    const hist = st.history.length
+      ? '<div class="hist">' + st.history.map((h) =>
+          '<span class="chip">' + h.round + ". " + esc(h.name) + (h.upgrade ? " ↑" : "") + (h.rerolls ? ' <i>重抽×' + h.rerolls + "</i>" : "") + "</span>").join("") + "</div>"
+      : "";
+
+    $("simPanel").innerHTML = head + body + hist +
+      '<div class="sim-note">重抽会再消耗 3 个随机数，后面每一轮的候选都会跟着变；费用公式 int(第 n 次 × 0.03 × (起始资金 + 1000))，每轮重新从第 1 次算起，所有重抽的累计花费不能超过起始资金。' +
+      "「放弃」是退出整局，不是跳过这一轮。若中途读档继续，随机数状态不会恢复，之后的候选和这里不一致。</div>";
+
+    $("simPanel").querySelectorAll(".pick").forEach((el) => el.addEventListener("click", () => { steps.push(+el.dataset.i); writeHash(); renderSim(); }));
+    const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
+    on("simReroll", () => { steps.push("r"); writeHash(); renderSim(); });
+    on("simUndo", () => { steps.pop(); writeHash(); renderSim(); });
+    on("simReset", () => { steps = []; writeHash(); renderSim(); });
+    const flash = (id, label) => () => {
+      const b = $(id); if (!b) return;
+      b.textContent = "已复制 ✓";
+      setTimeout(() => { const x = $(id); if (x) x.textContent = label; }, 1500);
+    };
+    on("simCopy", () => copyText(location.href, flash("simCopy", "复制方案链接")));
+    on("simDeck", () => copyText(st.history.map((h) => h.name).join("👉"), flash("simDeck", "复制卡组")));
   }
 
   function sameSeed(dt) {
@@ -300,18 +408,20 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
         '<div class="panel c5"><h2>难度词条<small>' + p.devils.length + " 条</small></h2>" + devils +
           (p.devils.length >= 2 ? '<div class="sub" style="margin-top:12px">词条 ≥ 2 条：不可保存进度</div>' : "") + "</div>" +
         '<div class="panel c7"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
-        '<div class="panel c12"><h2>预发升级<small>开局即拥有 · 之后还有 20 轮选卡（3 选 1，无法预测）</small></h2>' +
+        '<div class="panel c12"><h2>预发升级<small>开局即拥有 · 之后是 20 轮选卡，见下方模拟</small></h2>' +
           '<div class="sub">设备升级（关卡里有什么设备给什么）</div>' +
           '<div class="chips">' + p.deviceCards.map((c) => '<span class="chip up" title="' + esc(c.info) + '">' + esc(c.name) + "</span>").join("") +
             '<span class="chip up" title="' + esc(p.table.info) + '">' + esc(p.table.name) + "</span></div>" +
           '<div class="sub">随机 8 次（抽到重复自动升级成 +）</div>' +
           cardGrid(finalRandom) + "</div>" +
+        '<div class="panel c12" id="simPanel"></div>' +
         '<div class="panel c12"><h2>配方<small>菜单 ' + p.menu.length + " 个" + (p.extras.length ? " · 小料 " + p.extras.length + " 个" : "") + "</small></h2>" +
           '<div class="chips">' + p.menu.map(formulaChip).join("") + "</div>" +
           (p.extras.length ? '<div class="sub">小料</div><div class="chips">' + p.extras.map(formulaChip).join("") + "</div>" : "") +
         "</div>" +
       "</div>";
 
+    renderSim();
     renderStrip();
   }
 
@@ -393,8 +503,8 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
   $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 250); });
   $("range").addEventListener("change", search);
 
-  const fromHash = parse(location.hash.slice(1));
-  if (fromHash) select(fromHash); else $("today").click();
+  const fromHash = parseHash(location.hash);
+  if (fromHash) select(fromHash.dt, fromHash.steps); else $("today").click();
 })();
 </script>
 </body>
