@@ -454,10 +454,10 @@
       };
     }
 
-    return { predict, seedOf, simulate, applyPick };
+    return { predict, seedOf, simulate, applyPick, rewardPool, drawThree, cardByKey };
   }
 
-  const api = { PCG32, createPredictor };
+  const api = { PCG32, createPredictor, GIFT_ROUNDS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SubwayPredictor = api;
 })(typeof window !== "undefined" ? window : globalThis);

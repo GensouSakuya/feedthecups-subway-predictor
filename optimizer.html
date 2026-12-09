@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>地铁选卡优化 · Feed The Cups</title>
+<style>
+:root {
+  --bg: #0f1420; --bg2: #151b2b; --card: #1a2133; --card2: #20293e; --line: #2a3450;
+  --text: #e8ecf6; --muted: #8d98b5; --accent: #4fd1c5; --accent2: #7c9cff;
+  --r1: #5ad28a; --r2: #f2b84b; --r3: #ff6b6b; --new: #ff9f6b; --radius: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  line-height: 1.5; min-height: 100vh;
+  background:
+    radial-gradient(900px 400px at 10% -10%, rgba(124,156,255,.14), transparent 60%),
+    radial-gradient(800px 380px at 95% 0%, rgba(79,209,197,.10), transparent 60%), var(--bg);
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+header h1 span { color: var(--accent); }
+header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+header a, .foot a { color: var(--accent2); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-top: 16px; }
+.panel h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; letter-spacing: .5px; }
+.panel h2::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--accent); }
+.panel h2 small { font-weight: 400; margin-left: auto; font-size: 12px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 22px 0 0; }
+.grow { flex: 1; }
+button, input, select { font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; outline: none; }
+button { cursor: pointer; transition: .15s; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+button.primary { border-color: var(--accent); color: var(--accent); }
+button:disabled { opacity: .4; cursor: default; border-color: var(--line); color: var(--muted); }
+input:focus, select:focus { border-color: var(--accent2); }
+input[type=date] { color-scheme: dark; }
+.seed { color: var(--muted); font-size: 13px; }
+.warn { color: var(--r2); }
+.bad { color: var(--r3); }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 26px; }
+.stat .k { color: var(--muted); font-size: 12px; }
+.stat .v { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: var(--card2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px; font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
+.badge { font-size: 11px; padding: 1px 7px; border-radius: 6px; font-weight: 600; background: rgba(124,156,255,.18); color: var(--accent2); }
+.badge.rk { background: rgba(242,184,75,.16); color: var(--r2); }
+.badge.up { background: rgba(79,209,197,.2); color: var(--accent); }
+.sub { color: var(--muted); font-size: 12.5px; margin: 10px 0 6px; }
+
+.pool-tools { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
+.pool-tools input[type=text] { flex: 1; min-width: 200px; }
+.cat { margin-top: 12px; }
+.cat h3 { margin: 0 0 6px; font-size: 13px; color: var(--accent2); font-weight: 600; }
+.cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
+.cc { display: flex; gap: 8px; align-items: flex-start; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; cursor: pointer; user-select: none; }
+.cc:hover { border-color: var(--accent2); }
+.cc.on { border-color: var(--accent); background: rgba(79,209,197,.12); }
+.cc input { margin-top: 4px; padding: 0; accent-color: #4fd1c5; }
+.cc .n { font-weight: 600; font-size: 13.5px; }
+.cc .m { color: var(--muted); font-size: 11.5px; }
+
+.run { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.bar { height: 6px; border-radius: 3px; background: var(--card2); overflow: hidden; margin-top: 12px; display: none; }
+.bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--accent2), var(--accent)); }
+.msg { color: var(--muted); font-size: 13px; margin-top: 10px; }
+
+.plans { display: grid; gap: 16px; }
+.plan { background: var(--card2); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+.plan.first { border-color: var(--accent); }
+.plan-h { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: baseline; margin-bottom: 10px; }
+.plan-h .rank { font-size: 18px; font-weight: 700; color: var(--accent); }
+.plan-h .big b { font-size: 24px; color: var(--text); }
+.plan-h small { color: var(--muted); }
+.plan-actions { display: flex; gap: 8px; margin-left: auto; }
+.plan-actions a, .plan-actions button { font-size: 13px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--text); text-decoration: none; }
+.plan-actions a:hover, .plan-actions button:hover { border-color: var(--accent); color: var(--accent); }
+.req { margin: 6px 0 10px; font-size: 13px; }
+.req .ok { color: var(--r1); } .req .no { color: var(--r3); }
+table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 500; font-size: 12px; }
+td.r { width: 36px; color: var(--muted); font-variant-numeric: tabular-nums; }
+td.rr { width: 120px; font-size: 12.5px; }
+td.rr i { font-style: normal; color: var(--r2); }
+.opt { display: inline-block; margin-right: 12px; color: var(--muted); }
+.opt.pk { color: var(--accent); font-weight: 700; }
+.opt.rq { text-decoration: underline dotted var(--r2); }
+details { margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+summary { cursor: pointer; color: var(--accent2); }
+details ul { margin: 4px 0 4px 18px; padding: 0; }
+.empty { color: var(--muted); padding: 10px 0; }
+.foot { color: var(--muted); font-size: 12.5px; margin-top: 22px; line-height: 1.8; }
+.foot b { color: var(--text); }
+#tip { position: fixed; z-index: 50; max-width: 320px; pointer-events: none; display: none; background: #0b101c; border: 1px solid var(--accent2); border-radius: 10px; padding: 10px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
+#tip .tt { font-weight: 700; margin-bottom: 4px; }
+#tip .tb { opacity: .9; font-size: 13px; white-space: pre-line; }
+[data-tip-body] { cursor: help; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🚇 地铁选卡<span>优化</span></h1>
+    <p>指定日期和必备卡，在 20 轮选卡 + 重抽里搜出到满额最快的 3 套方案。</p>
+  </header>
+
+  <div class="controls">
+    <button id="back" title="回到地铁挑战预测">← 返回</button>
+    <button id="prev" title="前一天">◀</button>
+    <input type="date" id="date">
+    <button id="next" title="后一天">▶</button>
+    <button id="today">今天 (UTC)</button>
+    <span class="grow"></span>
+    <span class="seed" id="seedInfo"></span>
+  </div>
+
+  <div class="panel" id="info"></div>
+
+  <div class="panel">
+    <h2>必备卡<small id="selCount"></small></h2>
+    <div class="pool-tools">
+      <input type="text" id="filter" placeholder="按名字 / 效果筛选卡">
+      <button id="clear">清空勾选</button>
+    </div>
+    <div id="pool"></div>
+  </div>
+
+  <div class="panel">
+    <h2>搜索</h2>
+    <div class="run">
+      <label>搜索强度
+        <select id="width">
+          <option value="100">快速（约 3 秒）</option>
+          <option value="300" selected>标准（约 10 秒）</option>
+          <option value="900">深入（约 30 秒）</option>
+        </select>
+      </label>
+      <button class="primary" id="go">开始搜索</button>
+      <button id="stop" disabled>停止</button>
+    </div>
+    <div class="bar" id="bar"><i></i></div>
+    <div class="msg" id="msg"></div>
+  </div>
+
+  <div id="out"></div>
+
+  <div class="foot">
+    <div><b>评估</b>：卡组好坏用金额计算器（<code>income.js</code>）算「到满额需要多少杯」，目标是 1 人通关的满额营业额。它没有计入的卡（见方案下的「未计入」）会被当成没有收益。</div>
+    <div><b>搜索</b>：按轮次的束搜索，是启发式，不保证全局最优；搜索强度越高越接近最优，不同强度的结果可能不同。方案之间至少差 2 张卡。</div>
+    <div><b>必备卡</b>：勾选升级卡（带 +）会自动要求先拿到基础卡；勾基础卡时，之后升级成 + 版也算满足。</div>
+    <div><b>重抽</b>：每轮第 k 次重抽花 <code>int(k × 0.03 × (起始资金 + 1000))</code>，累计不超过起始资金，与预测页一致。</div>
+    <div><b>需要核对</b>：和预测页一样，没有在游戏里对照验证；点方案里的「在预测页打开」可逐轮核对。</div>
+  </div>
+</div>
+<div id="tip"></div>
+<script src="data.js"></script>
+<script src="predictor.js"></script>
+<script src="income.js"></script>
+<script src="optimizer.js"></script>
+<script>
+(function () {
+  const P = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
+  const I = SubwayIncome.createIncome(window.SUBWAY_DATA);
+  const O = SubwayOptimizer.createOptimizer(window.SUBWAY_DATA, P, I);
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const fmtN = (n) => Number(n).toLocaleString("en-US");
+  const pad = (n) => String(n).padStart(2, "0");
+  const fmt = (dt) => dt.getUTCFullYear() + "-" + pad(dt.getUTCMonth() + 1) + "-" + pad(dt.getUTCDate());
+  const parse = (s) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  };
+  const addDays = (dt, n) => new Date(dt.getTime() + n * 86400000);
+  const CATS = ["", "无压", "高压", "快出", "暴击", "跳单", "小费", "单价", "连击", "极限"];
+  const tipAttr = (title, body) => ' data-tip-title="' + esc(title) + '" data-tip-body="' + esc(body || "（无说明）") + '"';
+
+  // 悬停提示
+  const tipEl = $("tip");
+  const tipOf = (t) => (t && t.closest ? t.closest("[data-tip-body]") : null);
+  document.addEventListener("mouseover", (e) => {
+    const el = tipOf(e.target);
+    if (!el) return;
+    tipEl.innerHTML = '<div class="tt">' + esc(el.dataset.tipTitle) + '</div><div class="tb">' + esc(el.dataset.tipBody) + "</div>";
+    tipEl.style.display = "block";
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (tipEl.style.display !== "block" || !tipOf(e.target)) return;
+    const pd = 16;
+    let x = e.clientX + pd, y = e.clientY + pd;
+    if (x + tipEl.offsetWidth > innerWidth - 8) x = e.clientX - tipEl.offsetWidth - pd;
+    if (y + tipEl.offsetHeight > innerHeight - 8) y = e.clientY - tipEl.offsetHeight - pd;
+    tipEl.style.left = Math.max(8, x) + "px";
+    tipEl.style.top = Math.max(8, y) + "px";
+  });
+  document.addEventListener("mouseout", (e) => { if (tipOf(e.target) && !tipOf(e.relatedTarget)) tipEl.style.display = "none"; });
+
+  let current = null;
+  let pred = null;
+  let cards = [];
+  let selected = new Set();
+  let running = false;
+  let cancel = false;
+
+  function writeHash() {
+    const req = Array.from(selected).map(encodeURIComponent).join(",");
+    history.replaceState(null, "", "#" + fmt(current) + (req ? "&req=" + req : ""));
+  }
+  function parseHash(h) {
+    const m = /^#?(\d{4}-\d{2}-\d{2})(?:&req=(.*))?$/.exec(h);
+    if (!m) return null;
+    const dt = parse(m[1]);
+    if (!dt) return null;
+    let req = [];
+    try { req = m[2] ? m[2].split(",").map(decodeURIComponent).filter(Boolean) : []; } catch (e) { /* 忽略坏链接 */ }
+    return { dt, req };
+  }
+
+  function select(dt, req, silent) {
+    current = dt;
+    $("date").value = fmt(dt);
+    pred = P.predict(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+    cards = O.eligibleCards(pred);
+    selected = new Set((req || []).filter((k) => cards.some((c) => c.key === k)));
+    $("out").innerHTML = "";
+    $("msg").textContent = "";
+    if (!silent) writeHash();
+    renderInfo();
+    renderPool();
+  }
+
+  function renderInfo() {
+    const p = pred;
+    const start = I.simulateIncome(p, p.finalCards.map((c) => c.key));
+    const target = p.reward.clear.rows[0].need;
+    const cost = (k) => Math.trunc(k * 0.03 * (p.scene.funds + 1000));
+    $("seedInfo").innerHTML = "种子 <b>" + p.seed + "</b>";
+    $("info").innerHTML =
+      '<h2>当日地铁<small>日期按 UTC 计算</small></h2>' +
+      '<div class="stats">' +
+        '<div class="stat"><div class="k">关卡</div><div class="v">' + esc(p.level) + (p.variant ? "（外观 " + p.variant + "）" : "") + "</div></div>" +
+        '<div class="stat"><div class="k">事件</div><div class="v"' + tipAttr(p.event.name, p.event.info) + ">" + esc(p.event.name) + "</div></div>" +
+        '<div class="stat"><div class="k">起始资金（重抽预算）</div><div class="v">' + fmtN(p.scene.funds) + "</div></div>" +
+        '<div class="stat"><div class="k">重抽单价</div><div class="v"' + tipAttr("重抽费用", "第 1 次 " + fmtN(cost(1)) + "\n第 2 次 " + fmtN(cost(2)) + "\n第 3 次 " + fmtN(cost(3)) + "\n每轮清零，累计不超过起始资金") + ">" + fmtN(cost(1)) + " 起</div></div>" +
+        '<div class="stat"><div class="k">满额营业额（1 人通关）</div><div class="v">' + fmtN(target) + "</div></div>" +
+        '<div class="stat"><div class="k">开局卡组到满额</div><div class="v">' + (start.impossible ? "无法达成" : start.reached ? fmtN(start.cups) + " 杯" : "3000 杯内达不到") + "</div></div>" +
+      "</div>" +
+      '<div class="sub">难度词条</div><div class="chips">' +
+      p.devils.map((d) => '<span class="chip"' + tipAttr(d.name, d.info) + ">" + esc(d.name) + (d.added ? ' <span class="badge up">新增</span>' : "") + "</span>").join("") + "</div>" +
+      '<div class="sub">菜单</div><div class="chips">' +
+      p.menu.map((f) => '<span class="chip">' + esc(f.name) + " ¥" + (f.price || 0) + "</span>").join("") + "</div>";
+  }
+
+  function renderPool() {
+    const q = $("filter").value.trim();
+    const hit = (c) => !q || c.name.includes(q) || c.info.includes(q);
+    const groups = new Map();
+    for (const c of cards) {
+      if (!hit(c)) continue;
+      const r = /^[1-9]$/.test(c.rank) ? +c.rank : 0;
+      if (!groups.has(r)) groups.set(r, []);
+      groups.get(r).push(c);
+    }
+    const html = Array.from(groups.keys()).sort((a, b) => a - b).map((r) => {
+      const list = groups.get(r).map((c) => {
+        const meta = [c.base ? "升级自 " + c.base : c.type === "条件" ? "条件卡" : "", c.special ? "副类 " + CATS[+c.special] : ""].filter(Boolean).join(" · ");
+        return '<label class="cc' + (selected.has(c.key) ? " on" : "") + '"' + tipAttr(c.name, c.info) + '><input type="checkbox" data-k="' + esc(c.key) + '"' +
+          (selected.has(c.key) ? " checked" : "") + '><span><span class="n">' + esc(c.name) + "</span>" + (meta ? '<br><span class="m">' + esc(meta) + "</span>" : "") + "</span></label>";
+      }).join("");
+      return '<div class="cat"><h3>' + (r ? CATS[r] + "（" + r + "）" : "其他") + " · " + groups.get(r).length + "</h3><div class=\"cgrid\">" + list + "</div></div>";
+    }).join("");
+    $("pool").innerHTML = html || '<div class="empty">没有匹配的卡</div>';
+    $("selCount").textContent = "已勾选 " + selected.size + " 张 / 共 " + cards.length + " 张可能出现的卡";
+  }
+
+  $("pool").addEventListener("change", (e) => {
+    const k = e.target.dataset && e.target.dataset.k;
+    if (!k) return;
+    if (e.target.checked) selected.add(k); else selected.delete(k);
+    e.target.closest(".cc").classList.toggle("on", e.target.checked);
+    $("selCount").textContent = "已勾选 " + selected.size + " 张 / 共 " + cards.length + " 张可能出现的卡";
+    writeHash();
+  });
+  $("filter").addEventListener("input", renderPool);
+  $("clear").addEventListener("click", () => { selected.clear(); renderPool(); writeHash(); });
+  $("back").addEventListener("click", () => { location.href = "index.html#" + fmt(current); });
+  $("prev").addEventListener("click", () => select(addDays(current, -1), Array.from(selected)));
+  $("next").addEventListener("click", () => select(addDays(current, 1), Array.from(selected)));
+  $("today").addEventListener("click", () => select(parse(fmt(new Date())), Array.from(selected)));
+  $("date").addEventListener("change", (e) => { const d = parse(e.target.value); if (d) select(d, Array.from(selected)); });
+
+  function planHtml(pl, i, fallback) {
+    const reqSet = new Set(pl.required.map((r) => r.key));
+    const inc = pl.income;
+    const cups = inc.reached ? fmtN(inc.cups) + " 杯" : inc.impossible ? "无法达成" : "3000 杯内达不到";
+    const rows = pl.rounds.map((r) => {
+      const last = r.draws[r.draws.length - 1];
+      const opts = last.map((c) =>
+        '<span class="opt' + (c.key === r.picked.key ? " pk" : "") + (reqSet.has(c.key) ? " rq" : "") + '"' + tipAttr(c.name, c.info) + ">" +
+        (c.key === r.picked.key ? "✔ " : "") + esc(c.name) + "</span>").join("");
+      let rr = "—";
+      if (r.rerolls) {
+        const earlier = r.draws.slice(0, -1).map((d, n) => "第 " + (n + 1) + " 次抽到：" + d.map((c) => c.name).join("、")).join("\n");
+        rr = '<span' + tipAttr("重抽 ×" + r.rerolls, earlier) + "><i>重抽 ×" + r.rerolls + "</i> −" + fmtN(r.cost) + "</span>";
+      }
+      return "<tr><td class=\"r\">" + r.round + "</td><td class=\"rr\">" + rr + "</td><td>" + opts + "</td></tr>";
+    }).join("");
+    const reqLine = pl.required.length
+      ? '<div class="req">必备卡：' + pl.required.map((r) => {
+        const c = cards.find((x) => x.key === r.key);
+        return '<span class="' + (r.ok ? "ok" : "no") + '">' + (r.ok ? "✔ " : "✘ ") + esc(c ? c.name : r.key) + "</span>";
+      }).join("　") + "</div>" : "";
+    const list = (a, why) => a.length ? "<ul>" + a.map((c) => "<li><b>" + esc(c.name) + "</b>" + (why ? "：" + esc(c.why) : "") + "</li>").join("") + "</ul>" : "<ul><li>（无）</li></ul>";
+    const hash = "index.html#" + fmt(current) + "&p=" + pl.steps;
+    return '<div class="plan' + (i === 0 && !fallback ? " first" : "") + '">' +
+      '<div class="plan-h"><span class="rank">' + (fallback ? "最接近的方案" : "方案 " + (i + 1)) + "</span>" +
+      '<span class="big"><b>' + cups + "</b> <small>到满额</small></span>" +
+      "<small>重抽 " + pl.rerolls + " 次 · 花 " + fmtN(pl.spent) + " / " + fmtN(pl.budget) + " · 平均每杯 " + fmtN(Math.round(inc.avg || 0)) + "</small>" +
+      '<span class="plan-actions"><a href="' + esc(hash) + '" target="_blank">在预测页打开</a><button data-copy="' + esc(pl.steps) + '">复制步骤</button></span></div>' +
+      reqLine +
+      "<table><thead><tr><th>轮</th><th>重抽</th><th>最终候选（✔ 选中，虚线 = 必备卡）</th></tr></thead><tbody>" + rows + "</tbody></table>" +
+      (inc.cards ? "<details><summary>未计入的卡（" + inc.cards.unsupported.length + "）· 不生效（" + inc.cards.inactive.length + "）</summary>" +
+        "<div>未计入：</div>" + list(inc.cards.unsupported, true) + "<div>不生效 / 无收入效果：</div>" + list(inc.cards.inactive, true) + "</details>" : "") +
+      "</div>";
+  }
+
+  $("out").addEventListener("click", (e) => {
+    const k = e.target.dataset && e.target.dataset.copy;
+    if (!k) return;
+    const done = () => { e.target.textContent = "已复制"; setTimeout(() => { e.target.textContent = "复制步骤"; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(k).then(done, done); else done();
+  });
+
+  function setRunning(on) {
+    running = on;
+    $("go").disabled = on;
+    $("stop").disabled = !on;
+    $("bar").style.display = on ? "block" : "none";
+  }
+
+  $("go").addEventListener("click", async () => {
+    if (running) return;
+    setRunning(true);
+    cancel = false;
+    $("out").innerHTML = "";
+    $("msg").textContent = "搜索中…";
+    const t0 = Date.now();
+    const bar = $("bar").firstElementChild;
+    bar.style.width = "0%";
+    let res;
+    try {
+      res = await O.search(pred, Array.from(selected), {
+        width: +$("width").value,
+        onProgress: (done, total) => { bar.style.width = (done / total * 100) + "%"; $("msg").textContent = "搜索中… 第 " + Math.min(done + 1, total) + " / " + total + " 轮"; },
+        shouldCancel: () => cancel,
+      });
+    } catch (err) {
+      $("msg").innerHTML = '<span class="bad">搜索出错：' + esc(err.message) + "</span>";
+      setRunning(false);
+      return;
+    }
+    setRunning(false);
+    if (res.cancelled) { $("msg").textContent = "已停止"; return; }
+    const sec = ((Date.now() - t0) / 1000).toFixed(1);
+    if (res.plans.length) {
+      $("msg").textContent = "用时 " + sec + " 秒，评估了 " + fmtN(res.stats.evals) + " 套卡组";
+      $("out").innerHTML = '<div class="panel"><h2>最优方案<small>按到满额的杯数从少到多</small></h2><div class="plans">' + res.plans.map((p, i) => planHtml(p, i, false)).join("") + "</div></div>";
+    } else {
+      $("msg").innerHTML = '<span class="warn">' + esc(res.stats.reason || "没有找到方案") + "</span>　用时 " + sec + " 秒";
+      if (res.best) $("out").innerHTML = '<div class="panel"><h2>最接近的方案</h2><div class="plans">' + planHtml(res.best, 0, true) + "</div></div>";
+    }
+  });
+  $("stop").addEventListener("click", () => { cancel = true; });
+
+  const init = parseHash(location.hash);
+  if (init) select(init.dt, init.req, true);
+  else select(parse(fmt(new Date())), [], true);
+})();
+</script>
+</body>
+</html>

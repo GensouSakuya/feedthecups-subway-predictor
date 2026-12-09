@@ -194,6 +194,8 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
 .sim-note { color: var(--muted); font-size: 12.5px; margin-top: 12px; line-height: 1.7; }
 button.primary { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; border-color: var(--line); color: var(--muted); }
+a.btnlink { font: inherit; color: var(--accent2); background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 9px 14px; text-decoration: none; transition: .15s; }
+a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 @media (max-width: 900px) { .picks { grid-template-columns: 1fr; } }
 
 
@@ -497,6 +499,7 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
         '<span class="grow"></span>' +
         '<button id="simUndo"' + (steps.length ? "" : " disabled") + ">↶ 撤销</button>" +
         '<button id="simReset"' + (steps.length ? "" : " disabled") + ">重置</button>" +
+        '<a class="btnlink" href="optimizer.html#' + fmt(current) + '" title="指定必备卡，搜出最优的选卡 + 重抽方案">选卡优化 →</a>' +
         '<button id="simImport">导入卡组</button>' +
         '<button id="simDeck" class="primary"' + (st.history.length ? "" : " disabled") + ">复制卡组</button>" +
         '<button id="simCopy">复制方案链接</button></div>' +
