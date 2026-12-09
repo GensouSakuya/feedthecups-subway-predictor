@@ -185,6 +185,12 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
 .pick .pcalc .dn { color: var(--r1); font-weight: 600; }
 .pick .pcalc .up { color: var(--r3); font-weight: 600; }
 .pick.best { border-color: var(--r1); }
+.imp textarea { width: 100%; box-sizing: border-box; min-height: 64px; resize: vertical; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg2); color: var(--text); padding: 8px 10px; font: inherit; font-size: 13px; }
+.imp .btns { margin-top: 8px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.imp .msg { font-size: 12.5px; color: var(--muted); }
+.imp .msg.err { color: var(--r3); }
+.imp .msg.ok { color: var(--r1); }
 .sim-note { color: var(--muted); font-size: 12.5px; margin-top: 12px; line-height: 1.7; }
 button.primary { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; border-color: var(--line); color: var(--muted); }
@@ -383,12 +389,45 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
     return dt ? { dt, steps: m[2] ? m[2].split("").map((c) => (c === "r" ? "r" : +c)) : [] } : null;
   }
 
-  function select(dt, newSteps) {
+  let importOpen = false;
+  let importMsg = null; // { ok, text }，显示一次
+
+  function select(dt, newSteps, silent) {
     current = dt;
     steps = newSteps || [];
+    importOpen = false;
+    importMsg = null;
     $("date").value = fmt(dt);
-    writeHash();
+    if (!silent) writeHash();
     render();
+  }
+
+  // 把「{卡1}👉{卡2}👉…」按名字逐轮还原成选卡步骤；候选里没有就重抽，直到出现或资金不够
+  function importDeck(p, text) {
+    const names = text.split(/👉|→|->|>|,|，|、|\n/).map((x) => x.replace(/[{}「」"'\s]/g, "")).filter(Boolean);
+    if (!names.length) return { steps: [], error: "没有识别到卡名" };
+    const out = [];
+    let rerolls = 0;
+    for (let i = 0; i < names.length; i++) {
+      let st = simulate(p, out);
+      if (st.finished) return { steps: out, rerolls, error: "超过 20 张，多出的 " + (names.length - i) + " 张已忽略" };
+      const base = out.length;
+      const tryOut = out.slice();
+      let idx = st.cands.findIndex((c) => c.name === names[i]);
+      while (idx < 0 && st.canReroll && tryOut.length - base < 300) {
+        tryOut.push("r");
+        st = simulate(p, tryOut);
+        idx = st.cands.findIndex((c) => c.name === names[i]);
+      }
+      if (idx < 0) {
+        const known = p.finalCards.some((c) => c.name === names[i]) || window.SUBWAY_DATA.cards.some((c) => c.name === names[i]);
+        return { steps: out, rerolls, error: "第 " + (i + 1) + " 轮的「" + names[i] + "」" + (known ? "不在候选里，重抽预算（起始资金）也不够找到它" : "不是已知的卡名") + "，已导入前 " + i + " 张" };
+      }
+      rerolls += tryOut.length - base;
+      out.length = 0;
+      out.push(...tryOut, idx);
+    }
+    return { steps: out, rerolls, count: names.length };
   }
 
   const incomeOf = (p, keys) => simulateIncome(p, keys);
@@ -458,6 +497,7 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
         '<span class="grow"></span>' +
         '<button id="simUndo"' + (steps.length ? "" : " disabled") + ">↶ 撤销</button>" +
         '<button id="simReset"' + (steps.length ? "" : " disabled") + ">重置</button>" +
+        '<button id="simImport">导入卡组</button>' +
         '<button id="simDeck" class="primary"' + (st.history.length ? "" : " disabled") + ">复制卡组</button>" +
         '<button id="simCopy">复制方案链接</button></div>' +
       '<div class="sim-bar"><i style="width:' + (st.history.length / st.rounds * 100) + '%"></i></div>';
@@ -490,7 +530,15 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
           '<span class="chip"' + tipAttr(h.name, h.info, h.upgrade ? "升级 " + h.upgrade : "R" + h.rank) + ">" + h.round + ". " + esc(h.name) + (h.upgrade ? " ↑" : "") + (h.rerolls ? ' <i>重抽×' + h.rerolls + "</i>" : "") + "</span>").join("") + "</div>"
       : "";
 
-    $("simPanel").innerHTML = head + calcBox(p, cur) + body + hist +
+    const imp = importOpen || importMsg
+      ? '<div class="calc imp">' +
+        (importOpen ? '<textarea id="impText" placeholder="粘贴卡组，例如：营业执照👉饥饿营销👉气球"></textarea>' +
+          '<div class="btns"><button id="impGo" class="primary">导入</button><button id="impCancel">取消</button>' +
+          '<span class="msg">按名字逐轮还原；候选里没有时会自动重抽（花起始资金）直到出现。会替换当前已选的卡。</span></div>' : "") +
+        (importMsg ? '<div class="msg ' + (importMsg.ok ? "ok" : "err") + '">' + esc(importMsg.text) + "</div>" : "") +
+        "</div>" : "";
+    importMsg = null;
+    $("simPanel").innerHTML = head + imp + calcBox(p, cur) + body + hist +
       '<div class="sim-note">重抽会再消耗 3 个随机数，后面每一轮的候选都会跟着变；费用公式 int(第 n 次 × 0.03 × (起始资金 + 1000))，每轮重新从第 1 次算起，所有重抽的累计花费不能超过起始资金。' +
       "「放弃」是退出整局，不是跳过这一轮。若中途读档继续，随机数状态不会恢复，之后的候选和这里不一致。</div>";
 
@@ -504,7 +552,18 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
       b.textContent = "已复制 ✓";
       setTimeout(() => { const x = $(id); if (x) x.textContent = label; }, 1500);
     };
-    on("simCopy", () => copyText(location.href, flash("simCopy", "复制方案链接")));
+    on("simCopy", () => copyText(location.href.split("#")[0] + "#" + fmt(current) + (steps.length ? "&p=" + steps.join("") : ""), flash("simCopy", "复制方案链接")));
+    on("simImport", () => { importOpen = !importOpen; renderSim(); const t = $("impText"); if (t) t.focus(); });
+    on("impCancel", () => { importOpen = false; renderSim(); });
+    on("impGo", () => {
+      const r = importDeck(p, $("impText").value);
+      if (r.error && !r.steps.length) { importMsg = { ok: false, text: r.error }; importOpen = true; renderSim(); return; }
+      steps = r.steps;
+      writeHash();
+      importOpen = !!r.error;
+      importMsg = r.error ? { ok: false, text: r.error } : { ok: true, text: "已导入 " + r.count + " 张" + (r.rerolls ? "，其中重抽 " + r.rerolls + " 次" : "") };
+      renderSim();
+    });
     on("simDeck", () => copyText(st.history.map((h) => h.name).join("👉"), flash("simDeck", "复制卡组")));
   }
 
@@ -670,7 +729,11 @@ button:disabled { opacity: .4; cursor: default; border-color: var(--line); color
   $("range").addEventListener("change", search);
 
   const fromHash = parseHash(location.hash);
-  if (fromHash) select(fromHash.dt, fromHash.steps); else $("today").click();
+  if (fromHash) select(fromHash.dt, fromHash.steps, true);
+  else {
+    const n = new Date();
+    select(new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())), [], true);
+  }
 })();
 </script>
 </body>
