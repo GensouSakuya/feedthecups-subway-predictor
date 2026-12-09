@@ -202,7 +202,7 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
 .bar td .way { display: block; }
 .bar td .way.alt { color: var(--muted); }
 .bar .gi { width: 22px; height: 22px; }
-.bar img.pop { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: -5px; }
+.bar img.pop { width: 20px; height: 20px; vertical-align: -5px; }
   .bar .req { color: var(--r2); font-size: 11px; margin-left: 4px; }
 .bar .st { color: var(--muted); }
 .guide { margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); font-size: 13px; line-height: 1.7; }
@@ -241,7 +241,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 .ing b { color: var(--accent2); font-weight: 600; margin-left: 2px; }
 .ing.o { background: rgba(79,209,197,.14); }
 .arrow { color: var(--muted); font-size: 11px; }
-.gi { width: 26px; height: 26px; image-rendering: pixelated; vertical-align: middle; }
+.gi { width: 26px; height: 26px; vertical-align: middle; }
 .ing.ic, .tag.ic { display: inline-flex; align-items: center; gap: 1px; padding: 0; background: none; border: 0; }
 .ing.ic b { font-size: 12px; margin-left: 0; }
 .ing.ic.o .gi { filter: drop-shadow(0 0 3px rgba(79,209,197,.7)); }
@@ -312,6 +312,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 <script src="data.js"></script>
 <script src="predictor.js"></script>
 <script src="income.js"></script>
+<script src="icons.js"></script>
 <script src="bar.js"></script>
 <script>
 (function () {
@@ -366,15 +367,20 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
   }
 
   // ---- 酒吧：啤酒泡 / 调酒 / 雪克杯 ----
-  // 游戏里的啤酒泡图标（ui_pack 的 Ui_icon_state_beer_1/2/3），无溢出没有图标，用文字
+  // 啤酒泡溢出等级图标（Wiki 的 Ui_icon_state_beer_1/2/3，目前 Wiki 缺，缺图时显示文字）；无溢出没有图标，用文字
   function popIcon(p, labels) {
     const t = labels[p] || "溢出" + p + "级";
-    return p >= 1 && p <= 3 ? '<img class="pop" src="img/beer_' + p + '.png" alt="' + esc(t) + '" title="' + esc(t) + '">' : esc(t);
+    return p >= 1 && p <= 3 && ICONS["Ui_icon_state_beer_" + p]
+      ? '<img class="pop" src="' + ICONS["Ui_icon_state_beer_" + p] + '" alt="' + esc(t) + '" title="' + esc(t) + '" referrerpolicy="no-referrer">' : esc(t);
   }
 
   // 游戏里的物品图标（build_icons.py 从 ui_pack 裁出）；没有图标时退回文字
-  const gi = (icon, name) => icon
-    ? '<img class="gi" src="img/ui/' + icon + '.png" alt="' + esc(name) + '" title="' + esc(name) + '">'
+  // 图标引用外站图片（B 站 Wiki 优先，其次 feedthecups.wiki；地址见 icons.js，由 build_icons.py 维护）
+  const ICONS = window.SUBWAY_ICONS || {};
+  // 先按图标名查，再按中文名（"n:" 前缀）查；Wiki 都没有的退回文字
+  const iconUrl = (icon, name) => ICONS[icon] || ICONS["n:" + name];
+  const gi = (icon, name) => iconUrl(icon, name)
+    ? '<img class="gi" src="' + iconUrl(icon, name) + '" alt="' + esc(name) + '" title="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer">'
     : esc(name);
   const STATE_ICON = { 常温: "Ui_icon_state_cold", 冰: "Ui_icon_state_ice", 热: "Ui_icon_state_hot" };
   const ICON_BY_NAME = window.SUBWAY_DATA.iconByName || {};
@@ -463,7 +469,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
   // 出品：先是出品温度，再是顾客可点的温度，都用游戏的温度图标
   // 名称 + 对应图标；没有图标的退回文字标签
   function iconTags(names, icons) {
-    return (names || []).map((x, k) => (icons && icons[k] ? '<span class="tag ic">' + gi(icons[k], x) + "</span>" : '<span class="tag">' + esc(x) + "</span>")).join("");
+    return (names || []).map((x, k) => (iconUrl(icons && icons[k], x) ? '<span class="tag ic">' + gi(icons && icons[k], x) + "</span>" : '<span class="tag">' + esc(x) + "</span>")).join("");
   }
   // 糖：1 白糖，2 零卡糖，3 两种都能放（BuyLogic.gd:54-70）
   function sugarIcons(f) {
@@ -494,7 +500,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
         const parts = partsHtml(sk.parts.concat(sk.egg ? [{ name: "鸡蛋液", num: 1 }] : [], [{ name: "碎冰", num: 1 }]));
         return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">雪克 → ' + sk.yield + ' 份</span><span class="pt">' + parts + "</span></span>";
       }
-      if (i.icon) return '<span class="ing ic' + (f.ordered ? " o" : "") + '">' + gi(i.icon, i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
+      if (iconUrl(i.icon, i.name)) return '<span class="ing ic' + (f.ordered ? " o" : "") + '">' + gi(i.icon, i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
       return '<span class="ing' + (f.ordered ? " o" : "") + '">' + esc(i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
     });
     const sep = f.ordered ? ' <span class="arrow">→</span> ' : "";
