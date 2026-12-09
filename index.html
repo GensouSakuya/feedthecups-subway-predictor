@@ -191,6 +191,27 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
 .imp .msg { font-size: 12.5px; color: var(--muted); }
 .imp .msg.err { color: var(--r3); }
 .imp .msg.ok { color: var(--r1); }
+.bar { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12.5px; line-height: 1.65; }
+.bar .bh { font-weight: 600; color: var(--accent2); display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.bar .bh small { color: var(--muted); font-weight: 400; }
+.bar ol, .bar ul { margin: 4px 0 4px 18px; padding: 0; }
+.bar ul { color: var(--muted); }
+.bar table { border-collapse: collapse; width: 100%; margin-top: 4px; }
+.bar td { padding: 2px 6px 2px 0; vertical-align: top; }
+.bar td.lv { white-space: nowrap; color: var(--muted); }
+.bar td .way { display: block; }
+.bar td .way.alt { color: var(--muted); }
+.bar .gi { width: 22px; height: 22px; }
+.bar img.pop { width: 20px; height: 20px; image-rendering: pixelated; vertical-align: -5px; }
+  .bar .req { color: var(--r2); font-size: 11px; margin-left: 4px; }
+.bar .st { color: var(--muted); }
+.guide { margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); font-size: 13px; line-height: 1.7; }
+.guide summary { cursor: pointer; color: var(--accent2); font-weight: 600; }
+.guide ul { margin: 6px 0 6px 18px; padding: 0; color: var(--muted); }
+.guide li b { color: var(--text); font-weight: 600; }
+.guide table { border-collapse: collapse; margin: 6px 0; }
+.guide td, .guide th { padding: 2px 14px 2px 0; text-align: left; font-weight: 400; }
+.guide th { color: var(--muted); }
 .sim-note { color: var(--muted); font-size: 12.5px; margin-top: 12px; line-height: 1.7; }
 button.primary { border-color: var(--accent); color: var(--accent); }
 button:disabled { opacity: .4; cursor: default; border-color: var(--line); color: var(--muted); }
@@ -213,13 +234,22 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 .fm-n { font-weight: 700; font-size: 16px; }
 .fm-price { margin-left: auto; color: var(--r2); font-weight: 700; font-variant-numeric: tabular-nums; }
 .fm-s { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
-.fm-r { display: flex; gap: 8px; margin-top: 6px; font-size: 13px; align-items: baseline; }
-.fm-r .k { flex: 0 0 40px; color: var(--muted); font-size: 12px; }
+.fm-r { display: flex; gap: 8px; margin-top: 6px; font-size: 13px; align-items: flex-start; }
+.fm-r .k { flex: 0 0 40px; color: var(--muted); font-size: 12px; padding-top: 5px; }
 .fm-r .v { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
 .ing { background: rgba(124,156,255,.14); border-radius: 6px; padding: 1px 8px; font-size: 12.5px; }
 .ing b { color: var(--accent2); font-weight: 600; margin-left: 2px; }
 .ing.o { background: rgba(79,209,197,.14); }
 .arrow { color: var(--muted); font-size: 11px; }
+.gi { width: 26px; height: 26px; image-rendering: pixelated; vertical-align: middle; }
+.ing.ic, .tag.ic { display: inline-flex; align-items: center; gap: 1px; padding: 0; background: none; border: 0; }
+.ing.ic b { font-size: 12px; margin-left: 0; }
+.ing.ic.o .gi { filter: drop-shadow(0 0 3px rgba(79,209,197,.7)); }
+.ing.mix .gi { width: 22px; height: 22px; }
+.ing.mix .pt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 3px; }
+.ing.mix .pt .pl { color: var(--muted); }
+.ing.mix .pt i { font-style: normal; color: var(--muted); font-size: 11px; }
+.fm-r .v .sep { color: var(--muted); font-size: 12px; }
 .tag { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0 7px; font-size: 12px; color: var(--muted); }
 
 .ing.mix { background: rgba(255,159,107,.12); border: 1px solid rgba(255,159,107,.35); display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
@@ -282,10 +312,13 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 <script src="data.js"></script>
 <script src="predictor.js"></script>
 <script src="income.js"></script>
+<script src="bar.js"></script>
 <script>
 (function () {
   const { predict, seedOf, simulate, applyPick } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
   const { simulateIncome } = SubwayIncome.createIncome(window.SUBWAY_DATA);
+  const { barInfo, SHAKE: SHAKE_TABLE } = SubwayBar;
+  let curDevils = []; // 当天的难度词条，酒吧的啤酒泡说明要用
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   function copyText(text, done) {
@@ -332,16 +365,136 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       "\n\n营业额 = 结算页的「累积收入」（每天收入扣掉租金、水电、进货、工资、罚款后的净额之和）。";
   }
 
+  // ---- 酒吧：啤酒泡 / 调酒 / 雪克杯 ----
+  // 游戏里的啤酒泡图标（ui_pack 的 Ui_icon_state_beer_1/2/3），无溢出没有图标，用文字
+  function popIcon(p, labels) {
+    const t = labels[p] || "溢出" + p + "级";
+    return p >= 1 && p <= 3 ? '<img class="pop" src="img/beer_' + p + '.png" alt="' + esc(t) + '" title="' + esc(t) + '">' : esc(t);
+  }
+
+  // 游戏里的物品图标（build_icons.py 从 ui_pack 裁出）；没有图标时退回文字
+  const gi = (icon, name) => icon
+    ? '<img class="gi" src="img/ui/' + icon + '.png" alt="' + esc(name) + '" title="' + esc(name) + '">'
+    : esc(name);
+  const STATE_ICON = { 常温: "Ui_icon_state_cold", 冰: "Ui_icon_state_ice", 热: "Ui_icon_state_hot" };
+  const ICON_BY_NAME = window.SUBWAY_DATA.iconByName || {};
+  // 一串成分：图标 + ×数量，用 + 连接
+  const partsHtml = (list) => list.map((x) => gi(x.icon || ICON_BY_NAME[x.name], x.name) + (x.num > 1 ? "<b>×" + x.num + "</b>" : "")).join('<i>+</i>');
+  const iconMap = (f) => {
+    const m = Object.assign({}, ICON_BY_NAME);
+    (f.ingredients || []).forEach((i) => { if (i.icon) m[i.name] = i.icon; });
+    return m;
+  };
+
+  function barBlock(f) {
+    const b = barInfo(f);
+    if (!b || !b.kind) return "";
+    const cup = b.cup ? b.cup.name + " " + b.cup.cap + " 份" : "";
+    const hints = [];
+    if (b.pop) {
+      hints.push("气泡量要求 " + b.pop + " 级" +
+        (b.kind === "beer" ? "：金属酒桶离气瓶越近，啤酒的气量越足" : "：气泡水机 / 气瓶加气，直到气泡状态达标"));
+    }
+    if (b.kind === "beer") {
+      const be = b.beer;
+      const icons = iconMap(f);
+      const on = curDevils.includes("难度-啤酒泡");
+      const rows = be.levels.map((l) => {
+        const req = on && l.p <= be.requestMax;
+        return '<tr><td class="lv">' + popIcon(l.p, be.labels) + (req ? '<span class="req">可能被要求</span>' : "") + "</td><td>" +
+          l.ways.map((w, i) => '<span class="way' + (i ? " alt" : "") + '">' +
+            w.map((r) => gi(icons[r.name], r.name) + "×" + r.num).join(' <span class="arrow">→</span> ') + "</span>").join("") + "</td></tr>";
+      }).join("");
+      const head = '<div class="bh">🍺 啤酒泡<small>' + esc(cup) + " · 配方的「" + esc(be.name) + "×" + be.num + "」= 啤酒 + 泡共 " + be.num + " 份</small></div>";
+      const note = on
+        ? '<div class="st">今日有「难度-啤酒泡」：顾客随机要求 ' + popIcon(0, be.labels) + " ~ " + popIcon(be.requestMax, be.labels) + "，等级不对不影响出杯，但拿不到好评</div>"
+        : '<div class="st">今日没有「难度-啤酒泡」：顾客不指定，按「无溢出」做；溢出了也能出杯，但拿不到好评</div>';
+      const mix = f.mixd === 1 ? "<li>倒完后搅拌</li>" : f.mixd === 2 ? "<li>不要搅拌（分层，只看倒入顺序）</li>" : "";
+      const sodaHint = hints.length ? "<li>" + hints.map(esc).join("；") + "</li>" : "";
+      return '<div class="bar">' + head + "<table>" + rows + "</table>" + note +
+        (mix || sodaHint ? "<ul>" + mix + sodaHint + "</ul>" : "") + "</div>";
+    }
+    return "";
+  }
+
+  // 调酒 / 雪克的要点：冰、搅拌、热饮、气泡量，放在配方卡片的一行里
+  function barTags(f) {
+    const b = barInfo(f);
+    if (!b || !b.kind || b.kind === "beer") return "";
+    const t = [];
+    if (b.ice) t.push(b.ice);
+    if (f.mixd === 1) t.push("搅拌");
+    else if (f.mixd === 2) t.push("分层·不搅");
+    if (f.can && f.can.includes("热")) t.push("热饮用蒸汽机");
+    if (b.pop) t.push("气泡量 " + b.pop + " 级");
+    return t.map((x) => '<span class="tag">' + esc(x) + "</span>").join("");
+  }
+
+  function barGuide(p) {
+    const list = p.menu.concat(p.extras);
+    const infos = list.map(barInfo).filter((b) => b && b.kind);
+    if (!infos.length) return "";
+    const kinds = new Set(infos.map((b) => b.kind));
+    const parts = [];
+    if (kinds.has("beer")) {
+      parts.push("<li><b>啤酒泡</b>：每倒 1 份啤酒会带 1 份泡（杯子装不下就不带）；杯子满了以后，再倒任何液体都会把 1 份泡挤出去，挤出几份泡就是溢出几级。" +
+        "杯子容量：小杯 2 / 中杯 4 / 大杯 6 份。配方里标的啤酒数 = 啤酒 + 泡，所以不是成本数量。</li>");
+      parts.push("<li>顾客只有在「难度-啤酒泡」词条日才会指定溢出等级（0 到该配方的上限）；没有这个词条时，等级不是 0 也能出杯，但拿不到好评。</li>");
+    }
+    if (kinds.has("cocktail") || kinds.has("shaker")) {
+      parts.push("<li><b>冰</b>：碎冰 / 圆冰用 1 份冰块，长冰用 2 份冰块；冰块用保温箱装水放进冷冻柜冻出来，再按形状切。要冰的话先放进空杯，再倒酒。「去冰」就是不放冰。</li>");
+      parts.push("<li><b>搅拌</b>：配方标「搅拌」的倒完后要搅；标「分层」的不能搅，倒入顺序必须一致；其余不限顺序。</li>");
+    }
+    const used = new Map();
+    infos.forEach((b) => (b.shakes || []).forEach((s) => used.set(s.name, s)));
+    let table = "";
+    if (used.size) {
+      const rows = [...used.keys()].map((n) => {
+        const c = SHAKE_TABLE[n];
+        const parts2 = c.parts.map(([name, num, juice]) => esc(name) + "×" + num + (juice > 1 ? "（榨 " + juice + " 份汁）" : "")).join(" + ");
+        return "<tr><td><b>" + esc(n) + "</b></td><td>" + parts2 + (c.egg ? " + 鸡蛋液×1" : "") + "</td><td>" + c.yield + " 份</td></tr>";
+      }).join("");
+      table = "<li><b>雪克杯酒液</b>（原料数量按这个比例成倍增加；碎冰只加 1 份；雪克杯最多 6 份液体）：" +
+        '<table><tr><th>酒液</th><th>每批原料</th><th>得到</th></tr>' + rows + "</table></li>";
+    }
+    return '<details class="guide"><summary>酒吧调制规则（今天菜单涉及的）</summary><ul>' + parts.join("") + table + "</ul></details>";
+  }
+
+  // 出品：先是出品温度，再是顾客可点的温度，都用游戏的温度图标
+  // 名称 + 对应图标；没有图标的退回文字标签
+  function iconTags(names, icons) {
+    return (names || []).map((x, k) => (icons && icons[k] ? '<span class="tag ic">' + gi(icons[k], x) + "</span>" : '<span class="tag">' + esc(x) + "</span>")).join("");
+  }
+  // 糖：1 白糖，2 零卡糖，3 两种都能放（BuyLogic.gd:54-70）
+  function sugarIcons(f) {
+    const w = { n: "白糖", i: "Ui_icon_state_sweet" }, z = { n: "零卡糖", i: "Ui_icon_state_sweetfree" };
+    const list = f.SugarType === "1" ? [w] : f.SugarType === "2" ? [z] : f.SugarType === "3" ? [w, z] : [];
+    return list.map((x) => '<span class="tag ic">' + gi(x.i, x.n) + "</span>").join("");
+  }
+
+  function stateIcons(f) {
+    const one = (t) => '<span class="tag ic">' + gi(STATE_ICON[t], t) + "</span>";
+    return (f.finish ? one(f.finish) : "") + (f.can && f.can.length ? ' <span class="arrow">顾客可点</span> ' + f.can.map(one).join("") : "");
+  }
+
   function formulaCard(f) {
     const row = (k, v) => (v ? '<div class="fm-r"><span class="k">' + k + '</span><span class="v">' + v + "</span></div>" : "");
     const tags = (arr) => arr.map((x) => '<span class="tag">' + esc(x) + "</span>").join("");
+    const bar = barInfo(f);
     const ings = (f.ingredients || []).map((i) => {
       if (i.parts) {
         // 「N号冰」是破壁出来的复合配料，数字是成分个数，不是份数
-        const parts = i.parts.map((x) => esc(x.name) + (x.num > 1 ? "×" + x.num : "")).join(" + ");
+        const parts = partsHtml(i.parts);
         return '<span class="ing mix"><b class="mn">' + esc(i.name) + "</b>" +
           (i.machine ? '<span class="arrow">' + esc(i.machine) + "</span>" : "") + '<span class="pt">' + parts + "</span></span>";
       }
+      const sk = bar && bar.shakes && bar.shakes.find((x) => x.name === i.name);
+      if (sk) {
+        // 雪克杯里摇出来的复合酒液：原料 + 碎冰 → 份数
+        const parts = partsHtml(sk.parts.concat(sk.egg ? [{ name: "鸡蛋液", num: 1 }] : [], [{ name: "碎冰", num: 1 }]));
+        return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">雪克 → ' + sk.yield + ' 份</span><span class="pt">' + parts + "</span></span>";
+      }
+      if (i.icon) return '<span class="ing ic' + (f.ordered ? " o" : "") + '">' + gi(i.icon, i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
       return '<span class="ing' + (f.ordered ? " o" : "") + '">' + esc(i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
     });
     const sep = f.ordered ? ' <span class="arrow">→</span> ' : "";
@@ -350,14 +503,16 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       (f.rank ? '<span class="badge">R' + f.rank + "</span>" : "") +
       '<span class="fm-price">¥' + (f.price || 0) + "</span></div>" +
       '<div class="fm-s">' + esc(sub) + "</div>" +
-      row("出品", (f.finish ? tags([f.finish]) : "") + (f.can && f.can.length ? ' <span class="arrow">顾客可点</span> ' + tags(f.can) : "")) +
+      row("出品", stateIcons(f)) +
       row("配料", ings.join(sep) + (f.ordered ? ' <span class="arrow">（需按顺序）</span>' : "")) +
-      row("装饰", tags(f.condiments || []) + (f.top ? tags([f.top]) : "") + (f.hang ? tags([f.hang]) : "")) +
-      row("加料", tags(f.extras || [])) +
+      row("装饰", iconTags(f.condiments, f.condIcons) + (f.top ? iconTags([f.top], [f.topIcon]) : "") + (f.hang ? iconTags([f.hang], [f.hangIcon]) : "")) +
+      row("加料", iconTags(f.extras, f.extraIcons)) +
       row("采购", tags(f.bag || [])) +
-      row("糖", f.sugar ? tags([f.sugar]) : "") +
+      row("糖", sugarIcons(f)) +
       row("设备", tags(f.Machine || [])) +
       row("人气", f.popMult && f.popMult !== "0" ? "×" + esc(f.popMult) : "") +
+      row("要点", barTags(f)) +
+      barBlock(f) +
       "</div>";
   }
 
@@ -591,6 +746,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 
   function render() {
     const p = get(current);
+    curDevils = p.devils.map((d) => d.key);
     const same = sameSeed(current);
     $("seedInfo").innerHTML = "种子 <b>" + p.seed + "</b>" +
       (same.length ? ' · <span class="warn">与 ' + same.join("、") + " 同种子</span>" : "");
@@ -644,8 +800,9 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
           cardGrid(finalRandom) + "</div>" +
         '<div class="panel c12" id="simPanel"></div>' +
         '<div class="panel c12"><h2>配方<small>菜单 ' + p.menu.length + " 个" + (p.extras.length ? " · 小料 " + p.extras.length + " 个" : "") + "</small></h2>" +
-          '<div class="fm-grid">' + p.menu.map(formulaCard).join("") + "</div>" +
-          (p.extras.length ? '<div class="sub">小料</div><div class="fm-grid">' + p.extras.map(formulaCard).join("") + "</div>" : "") +
+          barGuide(p) +
+          '<div class="fm-grid">' + p.menu.map((f) => formulaCard(f)).join("") + "</div>" +
+          (p.extras.length ? '<div class="sub">小料</div><div class="fm-grid">' + p.extras.map((f) => formulaCard(f)).join("") + "</div>" : "") +
         "</div>" +
       "</div>";
 
