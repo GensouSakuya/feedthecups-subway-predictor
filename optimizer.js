@@ -122,6 +122,16 @@
       const level = pred.level;
       const base = pred.finalCards.map((c) => c.key);
       const req = Array.from(new Set(required));
+      // 极限出杯日：快出和极限出杯互斥，没有「平行时间」的卡组收益模型直接判为做不到（income.js）。
+      // 开局没有它，所以必须在 20 轮里拿到，自动加进必备卡（用户已勾选的不重复加）
+      const PARALLEL = "平行时间";
+      const autoReq = [];
+      if (pred.devils.some((d) => d.key === "难度-极限出杯") && !satisfied(new Set(base), PARALLEL) && !req.some((k) => k === PARALLEL)) {
+        if (!cardByKey.get(PARALLEL)) return { plans: [], best: null, stats: { evals: 0, reason: "今天要求极限出杯，但找不到「平行时间」这张卡" } };
+        req.push(PARALLEL);
+        autoReq.push(PARALLEL);
+      }
+      const PENALTY = 2 * MAX_CUPS; // 还没拿到平行时间的卡组排在所有「已经能做到」的卡组后面
       const rerollCost = (k) => Math.trunc(k * 0.03 * (budget + 1000));
 
       // 卡组评分：到满额的杯数；3000 杯内达不到就按 3000 杯时离目标多远往后排（都越小越好）
@@ -131,12 +141,18 @@
       function evaluate(owned, dk) {
         if (scoreCache.has(dk)) return scoreCache.get(dk);
         evals++;
-        const r = I.simulateIncome(pred, owned, { target, maxCups: MAX_CUPS });
-        let score;
-        if (r.impossible) score = Infinity;
-        else if (r.reached) score = r.cups - (r.total - target) / r.avg; // 杯数是整数，减去超出目标的部分，让同杯数的方案能分出高下
-        else score = MAX_CUPS + (1 - r.total / target) * MAX_CUPS;
-        const out = { score, reached: !!r.reached, cups: r.cups, total: r.total };
+        const scoreOf = (r) => (r.reached ? r.cups - (r.total - target) / r.avg // 杯数是整数，减去超出目标的部分，让同杯数的方案能分出高下
+          : MAX_CUPS + (1 - r.total / target) * MAX_CUPS);
+        let r = I.simulateIncome(pred, owned, { target, maxCups: MAX_CUPS });
+        let score, possible = true;
+        if (r.impossible) {
+          // 做不到不能直接剪掉，否则「先选平行时间」这条路的所有中间卡组都被丢掉。
+          // 按「如果已经有平行时间」估一个潜力分，排在真正做得到的卡组后面
+          possible = false;
+          r = I.simulateIncome(pred, owned.concat([PARALLEL]), { target, maxCups: MAX_CUPS });
+          score = r.impossible ? Infinity : PENALTY + scoreOf(r);
+        } else score = scoreOf(r);
+        const out = { score, reached: possible && !!r.reached, cups: possible ? r.cups : null, total: r.total };
         scoreCache.set(dk, out);
         return out;
       }
@@ -224,7 +240,7 @@
       if (opts.onProgress) opts.onProgress(ROUNDS, ROUNDS);
 
       const stats = { evals, decks: scoreCache.size };
-      const done = finals.filter((n) => n.need === 0);
+      const done = finals.filter((n) => n.need === 0 && n.score < PENALTY);
       // 同一套卡组只留花钱最少的，取前 3
       done.sort((a, b) => a.score - b.score || a.spent - b.spent);
       // 3 套方案之间至少差 2 张卡，否则只是同一套卡的小改动
@@ -252,7 +268,7 @@
           budget: rp.budget,
           rerolls: rp.rounds.reduce((a, x) => a + x.rerolls, 0),
           income: r,
-          required: req.map((k) => ({ key: k, ok: satisfied(new Set(rp.owned), k) })),
+          required: req.map((k) => ({ key: k, ok: satisfied(new Set(rp.owned), k), auto: autoReq.includes(k) })),
         };
       };
       const plans = picked.map(toPlan);

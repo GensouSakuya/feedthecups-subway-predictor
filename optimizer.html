@@ -133,9 +133,16 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
     <div class="run">
       <label>搜索强度
         <select id="width">
-          <option value="100">快速（约 3 秒）</option>
-          <option value="300" selected>标准（约 10 秒）</option>
-          <option value="900">深入（约 30 秒）</option>
+          <option value="50">极速 50（约 1~5 秒）</option>
+          <option value="70">极速+ 70（约 1~7 秒）</option>
+          <option value="100">快速 100（约 2~10 秒）</option>
+          <option value="150">快速+ 150（约 5~15 秒）</option>
+          <option value="300" selected>标准 300（约 10~30 秒）</option>
+          <option value="600">深入 600（约 20~60 秒）</option>
+          <option value="900">深入+ 900（约 30~90 秒）</option>
+          <option value="1500">精细 1500（约 1~2.5 分钟）</option>
+          <option value="2500">精细+ 2500（约 1.5~5 分钟）</option>
+          <option value="4000">极限 4000（约 2.5~8 分钟）</option>
         </select>
       </label>
       <button class="primary" id="go">开始搜索</button>
@@ -149,7 +156,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
 
   <div class="foot">
     <div><b>评估</b>：卡组好坏用金额计算器（<code>income.js</code>）算「到满额需要多少杯」，目标是 1 人通关的满额营业额。它没有计入的卡（见方案下的「未计入」）会被当成没有收益。</div>
-    <div><b>搜索</b>：按轮次的束搜索，是启发式，不保证全局最优；搜索强度越高越接近最优，不同强度的结果可能不同。方案之间至少差 2 张卡。</div>
+    <div><b>搜索</b>：按轮次的束搜索，是启发式，不保证全局最优；搜索强度越高越接近最优，不同强度的结果可能不同；实测强度低时可能差很多（同一天 100 档要 29 杯，600 档就到 17 杯），到 1500 左右基本稳定，再往上只有零星改进。用时随日期和卡池浮动，括号里是大致范围。方案之间至少差 2 张卡。</div>
     <div><b>必备卡</b>：勾选升级卡（带 +）会自动要求先拿到基础卡；勾基础卡时，之后升级成 + 版也算满足。</div>
     <div><b>重抽</b>：每轮第 k 次重抽花 <code>int(k × 0.03 × (起始资金 + 1000))</code>，累计不超过起始资金，与预测页一致。</div>
     <div><b>需要核对</b>：和预测页一样，没有在游戏里对照验证；点方案里的「在预测页打开」可逐轮核对。</div>
@@ -311,7 +318,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
     const reqLine = pl.required.length
       ? '<div class="req">必备卡：' + pl.required.map((r) => {
         const c = cards.find((x) => x.key === r.key);
-        return '<span class="' + (r.ok ? "ok" : "no") + '">' + (r.ok ? "✔ " : "✘ ") + esc(c ? c.name : r.key) + "</span>";
+        return '<span class="' + (r.ok ? "ok" : "no") + '">' + (r.ok ? "✔ " : "✘ ") + esc(c ? c.name : r.key) + (r.auto ? "（极限出杯日自动加入）" : "") + "</span>";
       }).join("　") + "</div>" : "";
     const list = (a, why) => a.length ? "<ul>" + a.map((c) => "<li><b>" + esc(c.name) + "</b>" + (why ? "：" + esc(c.why) : "") + "</li>").join("") + "</ul>" : "<ul><li>（无）</li></ul>";
     const hash = "index.html#" + fmt(current) + "&p=" + pl.steps;
