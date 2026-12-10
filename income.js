@@ -25,7 +25,7 @@
     图穷匕见: "依赖订单剩余时间", 免洗消毒: "只在开店前生效", 值夜班: "只在关店后生效",
     时间管理: "依赖队列里比自己小的未完成订单数", 饥饿营销new: "依赖未完成订单数", 圆顶杯盖: "依赖订单号与最小订单号之差",
     品牌商标: "依赖队列状态", 乱序叫号: "依赖上一单号关系",
-    七分糖: "依赖顾客点单的加糖", 透心凉: "依赖顾客点单的加冰", 管吃饱: "依赖小料", 大满贯: "依赖小料", 来者不拒new: "依赖小料",
+    管吃饱: "依赖小料", 大满贯: "依赖小料", 来者不拒new: "依赖小料",
     消灾替身: "需要点单员高压点单，未建模",
   };
   // 在"无压力 + 全快出 + 顺序出杯"的默认状态下贡献为 0 或不满足条件
@@ -39,7 +39,7 @@
   const NEED_HIGH = ["勉强微笑", "外放音响", "招财猫", "压力山大", "风驰电掣"];
   const MODELED = new Set([
     "连击达人", "畅饮爽", "坐地起价", "小费纸巾", "延时抹布", "速销冠军", "网红爆款", "高速反应", "洗脑钢刷", "冰点连击", "包罗万象",
-    "福气到", "纸扇", "完美碧玉", "爆炸灯笼", "发财鞭炮", "捡来好运", "幸运结", "喜庆窗花", "命运之愿", "连串铜币",
+    "七分糖", "透心凉", "福气到", "纸扇", "完美碧玉", "爆炸灯笼", "发财鞭炮", "捡来好运", "幸运结", "喜庆窗花", "命运之愿", "连串铜币",
     "慷慨花环", "拒绝找零", "好评如潮", "营业执照", "内卷饭碗", "杂物篮", "流浪捐助箱", "零花钱", "照片墙", "猪猪罐", "飞来横财",
     "完美一天", "快乐心情", "取票器", "准时达", "永生花", "高强链接", "平行时间", "虚假单号", "精神寄托new",
   ].concat(NEED_JUMP, NEED_SLOW, NEED_HIGH));
@@ -103,6 +103,10 @@
         hengcai: lv("飞来横财") > 0,
         xieya: lv("泄压急救") > 0,
         wanmei: lv("完美一天") > 0,
+        qifen: pk("七分糖", 50, 100), // NPC_Rigid.gd:3900-3911 带糖的杯子基础小费 +50 / +100
+        qifenPlus: lv("七分糖") === 2,
+        touxin: pk("透心凉", 50, 100), // NPC_Rigid.gd:3920-3931 带冰的杯子基础小费 +50 / +100
+        touxinPlus: lv("透心凉") === 2,
         happy: lv("快乐心情") > 0,
         jinli: lv("好运锦鲤") > 0,
         zhaqu: lv("极限榨取") > 0,
@@ -167,6 +171,7 @@
 
       // 小费 4924-5071
       if (s.high) tm += K.qian * DAY; // 4924-4937
+      tip += K.qifen * drink.pSugar + K.touxin * drink.pIce; // 3900-3931（期望：这一杯带糖 / 带冰的概率）
       tip += K.huahuan * ord * M; // 4949-4957
       if (K.jujue) tip += curCri * 3 * M; // 4959-4962
       tm += K.haoping * k * M; // 4969-4976（cur_Perfect = k）
@@ -208,6 +213,33 @@
       return [Math.trunc(pay), Math.trunc(tip)]; // 5413-5414
     }
 
+    // 这一杯带冰 / 带糖的概率（七分糖、透心凉用）。杯子里有没有冰 / 糖是出杯员做出来的（DrinkCup.HasIce / SugarType），
+    // 默认出杯员 100% 照订单做；「+」版本验杯时不再要求冰 / 糖和订单一致（OrderLogic.gd:1592-1613、1622、1893-1910），
+    // 所以默认出杯员能加就加，带冰 / 带糖的概率取 1
+    function iceProb(f, machines, plus, event) {
+      const has = (m) => machines.includes(m);
+      const can = f.can || [];
+      const ib = f.iceBreak || 0;
+      if (ib === 5) return 0; // 去冰：杯里没有冰块
+      const canCold = (ib >= 1 && ib <= 4) || f.finish === "冰" || f.finish === "沙冰" || (has("制冰机") && can.includes("冰"));
+      if (plus || event === "加冰日") return canCold ? 1 : 0; // 加冰日：订单温度被改成冰（OrderLogic.gd:603-624）
+      if (ib === 1) return 1; // 粗冰 / 细冰：温度只有冰这一种选择（OrderLogic.gd:529-535）
+      // 订单温度在可选温度里等概率抽（OrderLogic.gd:529-581），冰类温度的杯子才带冰
+      const cold = canCold ? 1 : 0;
+      const hot = f.finish === "热" || (has("蒸汽机") && can.includes("热")) ? 1 : 0;
+      const normal = ib >= 2 ? (has("制冰机") && can.includes("常温") ? 1 : 0)
+        : (f.finish === "常温" || (has("蒸汽机") && has("制冰机") && can.includes("常温")) ? 1 : 0);
+      const n = cold + hot + normal;
+      return n ? cold / n : 0;
+    }
+    function sugarProb(f, plus, event) {
+      if (!(Number(f.SugarType) > 0)) return 0; // 配方不能加糖
+      if (event === "加糖日" || plus) return 1;
+      if (event === "无糖日") return 0;
+      // 订单要不要糖：NPCConfig 里 NeedSugar 多为 50%；AnySugar 的顾客在可加糖的饮品上是 1/2 ~ 2/3。取 1/2
+      return 0.5;
+    }
+
     function gatesOf(pred) {
       const has = (k) => pred.devils.some((d) => d.key === k);
       return { quick: has("难度-快速出杯"), extreme: has("难度-极限出杯"), jump: has("难度-跳单出杯"), crit: has("难度-暴击出杯") };
@@ -245,7 +277,13 @@
       const maxCups = opts.maxCups || MAX_CUPS;
       const gate = gatesOf(pred);
       const K = buildK(ownedKeys);
-      const drinks = pred.menu.map((f) => ({ price: f.price, rank: f.rank }));
+      const machines = (pred.scene && pred.scene.machines) || [];
+      const event = pred.event && pred.event.key;
+      const drinks = pred.menu.map((f) => ({
+        price: f.price, rank: f.rank,
+        pIce: K.touxin ? iceProb(f, machines, K.touxinPlus, event) : 0,
+        pSugar: K.qifen ? sugarProb(f, K.qifenPlus, event) : 0,
+      }));
       const N = drinks.length;
       const cls = classify(ownedKeys, K, gate);
       // 基础连击 = 开局连击（永生花、气球+，GameUI.gd:1097-1133），取票器的随机 +1 不计；最大连击 = 上限（GameLogic.gd:1869-1891）
