@@ -32,6 +32,7 @@
       return {
         key,
         name: c.name || key,
+        icon: c.icon || "",
         info: c.info || "",
         rank: c.Rank || "",
         special: c.SpecialAni && c.SpecialAni !== "0" ? c.SpecialAni : "",

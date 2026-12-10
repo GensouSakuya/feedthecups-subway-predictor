@@ -222,7 +222,7 @@
         const b = baseName(key);
         if (seen.has(b)) continue;
         seen.add(b);
-        const item = { key, name: c.name };
+        const item = { key, name: c.name, icon: c.icon || "" };
         if (UNSUPPORTED[b]) out.unsupported.push(Object.assign(item, { why: UNSUPPORTED[b] }));
         else if (INACTIVE[b]) out.inactive.push(Object.assign(item, { why: INACTIVE[b] }));
         else if (NEED_JUMP.includes(b) && !gate.jump) out.inactive.push(Object.assign(item, { why: "没有跳单出杯词条，默认顺序出杯，没有跳单" }));

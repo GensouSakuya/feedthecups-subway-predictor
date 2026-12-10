@@ -119,6 +119,9 @@ input[type=date] { color-scheme: dark; }
 .r1 .ch { border-left-color: var(--r1); } .r2 .ch { border-left-color: var(--r2); } .r3 .ch { border-left-color: var(--r3); }
 .ch .n { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
 .ci { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.pick .pn { display: flex; align-items: center; flex-wrap: wrap; }
+.pick .pn .ci { width: 30px; height: 30px; margin-right: 8px; }
+.calc li .ci { width: 20px; height: 20px; margin-right: 4px; vertical-align: middle; }
 .chip .ci, .cg .n .ci { width: 24px; height: 24px; margin-right: 6px; vertical-align: middle; }
 .cg .n { display: flex; align-items: center; flex-wrap: wrap; }
 .ch .i { color: var(--muted); font-size: 12.5px; white-space: pre-line; }
@@ -605,7 +608,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
   }
   function calcBox(p, r) {
     const list = (arr, withWhy) => arr.length
-      ? "<ul>" + arr.map((c) => "<li><b>" + esc(c.name) + "</b>" + (withWhy ? "：" + esc(c.why) : "") + "</li>").join("") + "</ul>" : "<div>（无）</div>";
+      ? "<ul>" + arr.map((c) => "<li>" + ci(c.icon, c.name) + "<b>" + esc(c.name) + "</b>" + (withWhy ? "：" + esc(c.why) : "") + "</li>").join("") + "</ul>" : "<div>（无）</div>";
     const gates = [];
     if (r.gate.quick) gates.push("快速出杯：必须快出，开局连续快出计数预置 50");
     if (r.gate.extreme) gates.push("极限出杯：必须极限出杯，需要「平行时间」才能同时快出和极限出杯");
@@ -681,7 +684,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       const bestIdx = res.reduce((b, r, i) => (score(r) < score(res[b]) ? i : b), 0);
       const hasBest = res.some((r) => score(r) !== score(res[0]));
       body = '<div class="picks">' + st.cands.map((c, i) =>
-        '<button class="pick' + (hasBest && i === bestIdx ? " best" : "") + '" data-i="' + i + '"><div class="pn">' + esc(c.name) + " " + rk(c) +
+        '<button class="pick' + (hasBest && i === bestIdx ? " best" : "") + '" data-i="' + i + '"><div class="pn">' + ci(c.icon, c.name) + esc(c.name) + " " + rk(c) +
           ' <span class="badge">权重 ' + c.weight + "</span>" + (c.upgrade ? ' <span class="badge up">升级 ' + esc(c.upgrade) + "</span>" : "") +
         '</div><div class="pi">' + esc(c.info) + "</div>" +
         pickCalc(cur, res[i]) +
@@ -695,7 +698,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 
     const hist = st.history.length
       ? '<div class="hist">' + st.history.map((h) =>
-          '<span class="chip"' + tipAttr(h.name, h.info, h.upgrade ? "升级 " + h.upgrade : "R" + h.rank) + ">" + h.round + ". " + esc(h.name) + (h.upgrade ? " ↑" : "") + (h.rerolls ? ' <i>重抽×' + h.rerolls + "</i>" : "") + "</span>").join("") + "</div>"
+          '<span class="chip"' + tipAttr(h.name, h.info, h.upgrade ? "升级 " + h.upgrade : "R" + h.rank) + ">" + h.round + ". " + ci(h.icon, h.name) + esc(h.name) + (h.upgrade ? " ↑" : "") + (h.rerolls ? ' <i>重抽×' + h.rerolls + "</i>" : "") + "</span>").join("") + "</div>"
       : "";
 
     const imp = importOpen || importMsg

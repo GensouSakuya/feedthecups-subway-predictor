@@ -60,6 +60,11 @@ input[type=date] { color-scheme: dark; }
 .cc.on { border-color: var(--accent); background: rgba(79,209,197,.12); }
 .cc input { margin-top: 4px; padding: 0; accent-color: #4fd1c5; }
 .cc .n { font-weight: 600; font-size: 13.5px; }
+.ci { width: 24px; height: 24px; object-fit: contain; vertical-align: middle; margin-right: 5px; }
+.cc .cw { display: flex; gap: 6px; align-items: flex-start; }
+.cc .ci { width: 28px; height: 28px; margin: 0; flex: none; }
+.opt .ci { width: 20px; height: 20px; margin-right: 3px; }
+ul li .ci { width: 20px; height: 20px; }
 .cc .m { color: var(--muted); font-size: 11.5px; }
 
 .run { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -164,6 +169,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
 </div>
 <div id="tip"></div>
 <script src="data.js"></script>
+<script src="icons.js"></script>
 <script src="predictor.js"></script>
 <script src="income.js"></script>
 <script src="optimizer.js"></script>
@@ -174,6 +180,8 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   const O = SubwayOptimizer.createOptimizer(window.SUBWAY_DATA, P, I);
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const ICONS = window.SUBWAY_ICONS || {};
+  const ci = (c) => (c && ICONS[c.icon] ? '<img class="ci" src="' + ICONS[c.icon] + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : "");
   const fmtN = (n) => Number(n).toLocaleString("en-US");
   const pad = (n) => String(n).padStart(2, "0");
   const fmt = (dt) => dt.getUTCFullYear() + "-" + pad(dt.getUTCMonth() + 1) + "-" + pad(dt.getUTCDate());
@@ -281,7 +289,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
       const list = groups.get(r).map((c) => {
         const meta = [c.base ? "升级自 " + c.base : c.type === "条件" ? "条件卡" : "", c.special ? "副类 " + CATS[+c.special] : ""].filter(Boolean).join(" · ");
         return '<label class="cc' + (selected.has(c.key) ? " on" : "") + '"' + tipAttr(c.name, c.info) + '><input type="checkbox" data-k="' + esc(c.key) + '"' +
-          (selected.has(c.key) ? " checked" : "") + '><span><span class="n">' + esc(c.name) + "</span>" + (meta ? '<br><span class="m">' + esc(meta) + "</span>" : "") + "</span></label>";
+          (selected.has(c.key) ? " checked" : "") + '><span class="cw">' + ci(c) + '<span><span class="n">' + esc(c.name) + "</span>" + (meta ? '<br><span class="m">' + esc(meta) + "</span>" : "") + "</span></span></label>";
       }).join("");
       return '<div class="cat"><h3>' + (r ? CATS[r] + "（" + r + "）" : "其他") + " · " + groups.get(r).length + "</h3><div class=\"cgrid\">" + list + "</div></div>";
     }).join("");
@@ -313,7 +321,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
       const last = r.draws[r.draws.length - 1];
       const opts = last.map((c) =>
         '<span class="opt' + (c.key === r.picked.key ? " pk" : "") + (reqSet.has(c.key) ? " rq" : "") + '"' + tipAttr(c.name, c.info) + ">" +
-        (c.key === r.picked.key ? "✔ " : "") + esc(c.name) + "</span>").join("");
+        (c.key === r.picked.key ? "✔ " : "") + ci(c) + esc(c.name) + "</span>").join("");
       let rr = "—";
       if (r.rerolls) {
         const earlier = r.draws.slice(0, -1).map((d, n) => "第 " + (n + 1) + " 次抽到：" + d.map((c) => c.name).join("、")).join("\n");
@@ -324,9 +332,9 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
     const reqLine = pl.required.length
       ? '<div class="req">必备卡：' + pl.required.map((r) => {
         const c = cards.find((x) => x.key === r.key);
-        return '<span class="' + (r.ok ? "ok" : "no") + '">' + (r.ok ? "✔ " : "✘ ") + esc(c ? c.name : r.key) + (r.auto ? "（极限出杯日自动加入）" : "") + "</span>";
+        return '<span class="' + (r.ok ? "ok" : "no") + '">' + (r.ok ? "✔ " : "✘ ") + ci(c) + esc(c ? c.name : r.key) + (r.auto ? "（极限出杯日自动加入）" : "") + "</span>";
       }).join("　") + "</div>" : "";
-    const list = (a, why) => a.length ? "<ul>" + a.map((c) => "<li><b>" + esc(c.name) + "</b>" + (why ? "：" + esc(c.why) : "") + "</li>").join("") + "</ul>" : "<ul><li>（无）</li></ul>";
+    const list = (a, why) => a.length ? "<ul>" + a.map((c) => "<li>" + ci(c) + "<b>" + esc(c.name) + "</b>" + (why ? "：" + esc(c.why) : "") + "</li>").join("") + "</ul>" : "<ul><li>（无）</li></ul>";
     const hash = "index.html#" + fmt(current) + "&p=" + pl.steps;
     return '<div class="plan' + (i === 0 && !fallback ? " first" : "") + '">' +
       '<div class="plan-h"><span class="rank">' + (fallback ? "最接近的方案" : "方案 " + (i + 1)) + "</span>" +
