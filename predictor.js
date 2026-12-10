@@ -106,7 +106,7 @@
 
     const cardInfo = (key) => {
       const c = cardByKey.get(key);
-      return c ? { key, name: c.name, info: c.info } : { key, name: key, info: "" };
+      return c ? { key, name: c.name, info: c.info, icon: c.icon || "" } : { key, name: key, info: "", icon: "" };
     };
 
     // _value = int(rate / 100 * 营业额)，达到上限所需的最小营业额
@@ -264,7 +264,7 @@
       }
       const challenges = [...challengeMap].map(([key, rank]) => {
         const c = data.challenges.find((x) => x.key === key);
-        return { key, rank, name: c.name, info: c.info };
+        return { key, rank, name: c.name, info: c.info, icon: c.icon || "" };
       });
 
       // 6. 配方
@@ -389,7 +389,7 @@
 
     const cardView = (e) => {
       const c = cardByKey.get(e.key) || {};
-      return { key: e.key, name: c.name || e.key, info: c.info || "", rank: c.Rank || "", weight: e.weight, upgrade: c.UnlockType === "升级" ? c.UnlockValue : "" };
+      return { key: e.key, name: c.name || e.key, info: c.info || "", icon: c.icon || "", rank: c.Rank || "", weight: e.weight, upgrade: c.UnlockType === "升级" ? c.UnlockValue : "" };
     };
 
     /*

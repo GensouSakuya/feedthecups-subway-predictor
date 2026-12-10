@@ -183,6 +183,12 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   };
   const addDays = (dt, n) => new Date(dt.getTime() + n * 86400000);
   const CATS = ["", "无压", "高压", "快出", "暴击", "跳单", "小费", "单价", "连击", "极限"];
+  const rewardTip = (r) => {
+    const block = (title, b) => title + "：上限 " + fmtN(b.cap) + "\n" +
+      b.rows.map((x) => "  " + x.players + " 人 · 倍率 " + x.rate + "% → 营业额 " + fmtN(x.need)).join("\n");
+    return block("通关", r.clear) + "\n\n" + block("未通关", r.fail) +
+      "\n\n营业额 = 结算页的「累积收入」（每天收入扣掉租金、水电、进货、工资、罚款后的净额之和）。";
+  };
   const tipAttr = (title, body) => ' data-tip-title="' + esc(title) + '" data-tip-body="' + esc(body || "（无说明）") + '"';
 
   // 悬停提示
@@ -252,11 +258,11 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
         '<div class="stat"><div class="k">事件</div><div class="v"' + tipAttr(p.event.name, p.event.info) + ">" + esc(p.event.name) + "</div></div>" +
         '<div class="stat"><div class="k">起始资金（重抽预算）</div><div class="v">' + fmtN(p.scene.funds) + "</div></div>" +
         '<div class="stat"><div class="k">重抽单价</div><div class="v"' + tipAttr("重抽费用", "第 1 次 " + fmtN(cost(1)) + "\n第 2 次 " + fmtN(cost(2)) + "\n第 3 次 " + fmtN(cost(3)) + "\n每轮清零，累计不超过起始资金") + ">" + fmtN(cost(1)) + " 起</div></div>" +
-        '<div class="stat"><div class="k">满额营业额（1 人通关）</div><div class="v">' + fmtN(target) + "</div></div>" +
+        '<div class="stat"><div class="k">满额营业额（1 人通关）</div><div class="v"' + tipAttr("满额所需营业额（单人通关）", rewardTip(p.reward)) + ">" + fmtN(target) + "</div></div>" +
         '<div class="stat"><div class="k">开局卡组到满额</div><div class="v">' + (start.impossible ? "无法达成" : start.reached ? fmtN(start.cups) + " 杯" : "3000 杯内达不到") + "</div></div>" +
       "</div>" +
       '<div class="sub">难度词条</div><div class="chips">' +
-      p.devils.map((d) => '<span class="chip"' + tipAttr(d.name, d.info) + ">" + esc(d.name) + (d.added ? ' <span class="badge up">新增</span>' : "") + "</span>").join("") + "</div>" +
+      p.devils.slice().reverse().map((d) => '<span class="chip"' + tipAttr(d.name, d.info) + ">" + esc(d.name) + (d.added ? ' <span class="badge up">新增</span>' : "") + "</span>").join("") + "</div>" +
       '<div class="sub">菜单</div><div class="chips">' +
       p.menu.map((f) => '<span class="chip">' + esc(f.name) + " ¥" + (f.price || 0) + "</span>").join("") + "</div>";
   }

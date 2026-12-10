@@ -117,7 +117,10 @@ input[type=date] { color-scheme: dark; }
 .r1 h3 { color: var(--r1); } .r2 h3 { color: var(--r2); } .r3 h3 { color: var(--r3); }
 .ch { background: var(--card2); border-radius: 10px; padding: 9px 12px; margin-bottom: 8px; border-left: 3px solid var(--line); }
 .r1 .ch { border-left-color: var(--r1); } .r2 .ch { border-left-color: var(--r2); } .r3 .ch { border-left-color: var(--r3); }
-.ch .n { font-weight: 600; font-size: 14px; }
+.ch .n { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.ci { width: 32px; height: 32px; object-fit: contain; flex: none; }
+.chip .ci, .cg .n .ci { width: 24px; height: 24px; margin-right: 6px; vertical-align: middle; }
+.cg .n { display: flex; align-items: center; flex-wrap: wrap; }
 .ch .i { color: var(--muted); font-size: 12.5px; white-space: pre-line; }
 
 .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
@@ -256,6 +259,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 .ing.mix .mn { color: var(--new); font-weight: 700; margin: 0; }
 .ing.mix .pt { color: var(--text); }
 .stat[data-tip-body] .v { border-bottom: 1px dotted var(--muted); }
+.calc small span[data-tip-body] { border-bottom: 1px dotted var(--muted); }
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; }
   .c4, .c5, .c6, .c7, .c8 { grid-column: span 12; }
@@ -611,7 +615,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       ? '<span class="warn"><b>无法达成</b></span> <small>' + esc(r.note) + "</small>"
       : "当前卡组：<b>" + (r.reached ? fmtN(r.cups) : "—") + "</b> 杯到满额" +
         (r.reached ? "" : ' <span class="warn">（3000 杯内达不到）</span>') +
-        " <small>目标 " + fmtN(r.target) + " · 平均每杯 " + fmtN(Math.round(r.avg || 0)) + "</small>";
+        " <small><span" + tipAttr("满额所需营业额（单人通关）", rewardTip(p.reward)) + ">目标 " + fmtN(r.target) + "</span> · 平均每杯 " + fmtN(Math.round(r.avg || 0)) + "</small>";
     return '<div class="calc"><div class="cl">' + head + "</div>" +
       '<div class="cl"><small>基础连击数 <b style="font-size:15px">' + r.comboBase + "</b>（开局连击，永生花、气球+）· 最大连击数 <b style=\"font-size:15px\">" + r.comboMax +
       "</b>（99 + 取票器 + 每张连击上限卡 100）</small></div>" +
@@ -744,9 +748,13 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     return out;
   }
 
+  // 卡牌 / 代价的图标（icons.js 里按游戏图标名存）；没有就不显示
+  const ci = (icon, name) => ICONS[icon]
+    ? '<img class="ci" src="' + ICONS[icon] + '" alt="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer">' : "";
+
   function cardGrid(list) {
     return '<div class="cards-grid">' + list.map((c) =>
-      '<div class="cg"><div class="n">' + esc(c.name) + (c.badge ? ' <span class="badge ' + c.badgeClass + '">' + c.badge + "</span>" : "") +
+      '<div class="cg"><div class="n">' + ci(c.icon, c.name) + esc(c.name) + (c.badge ? ' <span class="badge ' + c.badgeClass + '">' + c.badge + "</span>" : "") +
       '</div><div class="i">' + esc(c.info) + "</div></div>").join("") + "</div>";
   }
 
@@ -765,7 +773,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       return Object.assign({}, c, dr > 1 ? { badge: "抽中 " + dr + " 次", badgeClass: "up" } : {});
     });
 
-    const devils = p.devils.map((d) =>
+    const devils = p.devils.slice().reverse().map((d) => // 倒序显示：后抽到的在前
       '<div class="row"><div class="t">' + esc(d.name) +
       (d.added ? ' <span class="badge new">今日抽到</span>' : ' <span class="badge">关卡自带</span>') +
       '</div><div class="d">' + esc(d.info) + "</div></div>").join("");
@@ -773,7 +781,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     const rankCols = [1, 2, 3].map((r) =>
       '<div class="rank-col r' + r + '"><h3><span class="dot"></span>' + ["", "一档", "二档", "三档"][r] + "</h3>" +
       p.challenges.filter((c) => c.rank === r).map((c) =>
-        '<div class="ch"><div class="n">' + esc(c.name) + '</div><div class="i">' + esc(c.info) + "</div></div>").join("") +
+        '<div class="ch"><div class="n">' + ci(c.icon, c.name) + "<span>" + esc(c.name) + '</span></div><div class="i">' + esc(c.info) + "</div></div>").join("") +
       "</div>").join("");
 
 
@@ -800,8 +808,8 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
         '<div class="panel c7"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
         '<div class="panel c12"><h2>预发升级<small>开局即拥有 · 之后是 20 轮选卡，见下方模拟</small></h2>' +
           '<div class="sub">设备升级（关卡里有什么设备给什么）</div>' +
-          '<div class="chips">' + p.deviceCards.map((c) => '<span class="chip up"' + tipAttr(c.name, c.info) + ">" + esc(c.name) + "</span>").join("") +
-            '<span class="chip up"' + tipAttr(p.table.name, p.table.info) + ">" + esc(p.table.name) + "</span></div>" +
+          '<div class="chips">' + p.deviceCards.map((c) => '<span class="chip up"' + tipAttr(c.name, c.info) + ">" + ci(c.icon, c.name) + esc(c.name) + "</span>").join("") +
+            '<span class="chip up"' + tipAttr(p.table.name, p.table.info) + ">" + ci(p.table.icon, p.table.name) + esc(p.table.name) + "</span></div>" +
           '<div class="sub">抽取 8 次（抽到重复自动升级成 +）</div>' +
           cardGrid(finalRandom) + "</div>" +
         '<div class="panel c12" id="simPanel"></div>' +
@@ -876,7 +884,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
         p.challenges.forEach((c) => { if (terms.some((t) => c.name.toLowerCase().includes(t.toLowerCase()))) matched.push(c.name); });
         p.menu.concat(p.extras).forEach((f) => { if (terms.some((t) => (f.name + f.key).toLowerCase().includes(t.toLowerCase()))) matched.push(f.name); });
         return '<tr class="hit" data-d="' + fmt(dt) + '"><td>' + fmt(dt) + " 周" + WEEK[dt.getUTCDay()] + "</td><td>" + hl(levelText(p), terms) +
-          "</td><td>" + hl(p.devils.map((d) => d.name).join("、"), terms) + "</td><td>" + hl(p.event.name, terms) +
+          "</td><td>" + hl(p.devils.slice().reverse().map((d) => d.name).join("、"), terms) + "</td><td>" + hl(p.event.name, terms) +
           "</td><td>" + hl(matched.slice(0, 6).join("、"), terms) + "</td></tr>";
       }).join("") + "</tbody></table>";
     box.querySelectorAll("tr.hit").forEach((el) => el.addEventListener("click", () => { select(parse(el.dataset.d)); window.scrollTo({ top: 0, behavior: "smooth" }); }));
