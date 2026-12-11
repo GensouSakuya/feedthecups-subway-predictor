@@ -1,0 +1,168 @@
+/* 配方卡片渲染（图标、配料、酒吧说明），index.html 和 levels.html 共用。
+ * 用法：const V = SubwayView.create(() => 当天的难度词条数组); V.formulaCard(f) / V.barGuide({menu, extras}) */
+(function (root) {
+  function create(getDevils, opts) {
+    opts = opts || {};
+    const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+    const { barInfo, SHAKE: SHAKE_TABLE } = root.SubwayBar;
+    const curDevils = { includes: (x) => (getDevils() || []).includes(x) };
+  // ---- 酒吧：啤酒泡 / 调酒 / 雪克杯 ----
+    // 啤酒泡溢出等级图标（Wiki 的 Ui_icon_state_beer_1/2/3，目前 Wiki 缺，缺图时显示文字）；无溢出没有图标，用文字
+    function popIcon(p, labels) {
+      const t = labels[p] || "溢出" + p + "级";
+      return p >= 1 && p <= 3 && ICONS["Ui_icon_state_beer_" + p]
+        ? '<img class="pop" src="' + ICONS["Ui_icon_state_beer_" + p] + '" alt="' + esc(t) + '" title="' + esc(t) + '" referrerpolicy="no-referrer">' : esc(t);
+    }
+  
+    // 游戏里的物品图标（build_icons.py 从 ui_pack 裁出）；没有图标时退回文字
+    // 图标引用外站图片（B 站 Wiki 优先，其次 feedthecups.wiki；地址见 icons.js，由 build_icons.py 维护）
+    const ICONS = window.SUBWAY_ICONS || {};
+    // 先按图标名查，再按中文名（"n:" 前缀）查；Wiki 都没有的退回文字
+    const iconUrl = (icon, name) => ICONS[icon] || ICONS["n:" + name];
+    const gi = (icon, name) => iconUrl(icon, name)
+      ? '<img class="gi" src="' + iconUrl(icon, name) + '" alt="' + esc(name) + '" title="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer">'
+      : esc(name);
+    const STATE_ICON = { 常温: "Ui_icon_state_cold", 冰: "Ui_icon_state_ice", 热: "Ui_icon_state_hot" };
+    const ICON_BY_NAME = window.SUBWAY_DATA.iconByName || {};
+    // 一串成分：图标 + ×数量，用 + 连接
+    const partsHtml = (list) => list.map((x) => gi(x.icon || ICON_BY_NAME[x.name], x.name) + (x.num > 1 ? "<b>×" + x.num + "</b>" : "")).join('<i>+</i>');
+    const iconMap = (f) => {
+      const m = Object.assign({}, ICON_BY_NAME);
+      (f.ingredients || []).forEach((i) => { if (i.icon) m[i.name] = i.icon; });
+      return m;
+    };
+  
+    function barBlock(f) {
+      const b = barInfo(f);
+      if (!b || !b.kind) return "";
+      const cup = b.cup ? b.cup.name + " " + b.cup.cap + " 份" : "";
+      const hints = [];
+      if (b.pop) {
+        hints.push("气泡量要求 " + b.pop + " 级" +
+          (b.kind === "beer" ? "：金属酒桶离气瓶越近，啤酒的气量越足" : "：气泡水机 / 气瓶加气，直到气泡状态达标"));
+      }
+      if (b.kind === "beer") {
+        const be = b.beer;
+        const icons = iconMap(f);
+        const on = curDevils.includes("难度-啤酒泡");
+        const rows = be.levels.map((l) => {
+          const req = on && l.p <= be.requestMax;
+          return '<tr><td class="lv">' + popIcon(l.p, be.labels) + (req ? '<span class="req">可能被要求</span>' : "") + "</td><td>" +
+            l.ways.map((w, i) => '<span class="way' + (i ? " alt" : "") + '">' +
+              w.map((r) => gi(icons[r.name], r.name) + "×" + r.num).join(' <span class="arrow">→</span> ') + "</span>").join("") + "</td></tr>";
+        }).join("");
+        const head = '<div class="bh">🍺 啤酒泡<small>' + esc(cup) + " · 配方的「" + esc(be.name) + "×" + be.num + "」= 啤酒 + 泡共 " + be.num + " 份</small></div>";
+        const note = opts.fixed ? "" : on
+          ? '<div class="st">有「难度-啤酒泡」：顾客随机要求 ' + popIcon(0, be.labels) + " ~ " + popIcon(be.requestMax, be.labels) + "，等级不对不影响出杯，但拿不到好评</div>"
+          : '<div class="st">没有「难度-啤酒泡」：顾客不指定，按「无溢出」做；溢出了也能出杯，但拿不到好评</div>';
+        const mix = f.mixd === 1 ? "<li>倒完后搅拌</li>" : f.mixd === 2 ? "<li>不要搅拌（分层，只看倒入顺序）</li>" : "";
+        const sodaHint = hints.length ? "<li>" + hints.map(esc).join("；") + "</li>" : "";
+        return '<div class="bar">' + head + "<table>" + rows + "</table>" + note +
+          (mix || sodaHint ? "<ul>" + mix + sodaHint + "</ul>" : "") + "</div>";
+      }
+      return "";
+    }
+  
+    // 调酒 / 雪克的要点：冰、搅拌、热饮、气泡量，放在配方卡片的一行里
+    function barTags(f) {
+      const b = barInfo(f);
+      if (!b || !b.kind || b.kind === "beer") return "";
+      const t = [];
+      if (b.ice) t.push(b.ice);
+      if (f.mixd === 1) t.push("搅拌");
+      else if (f.mixd === 2) t.push("分层·不搅");
+      if (f.can && f.can.includes("热")) t.push("热饮用蒸汽机");
+      if (b.pop) t.push("气泡量 " + b.pop + " 级");
+      return t.map((x) => '<span class="tag">' + esc(x) + "</span>").join("");
+    }
+  
+    function barGuide(p) {
+      const list = p.menu.concat(p.extras);
+      const infos = list.map(barInfo).filter((b) => b && b.kind);
+      if (!infos.length) return "";
+      const kinds = new Set(infos.map((b) => b.kind));
+      const parts = [];
+      if (kinds.has("beer")) {
+        parts.push("<li><b>啤酒泡</b>：每倒 1 份啤酒会带 1 份泡（杯子装不下就不带）；杯子满了以后，再倒任何液体都会把 1 份泡挤出去，挤出几份泡就是溢出几级。" +
+          "杯子容量：小杯 2 / 中杯 4 / 大杯 6 份。配方里标的啤酒数 = 啤酒 + 泡，所以不是成本数量。</li>");
+        if (!opts.fixed) parts.push("<li>顾客只有在「难度-啤酒泡」词条日才会指定溢出等级（0 到该配方的上限）；没有这个词条时，等级不是 0 也能出杯，但拿不到好评。</li>");
+      }
+      if (kinds.has("cocktail") || kinds.has("shaker")) {
+        parts.push("<li><b>冰</b>：碎冰 / 圆冰用 1 份冰块，长冰用 2 份冰块；冰块用保温箱装水放进冷冻柜冻出来，再按形状切。要冰的话先放进空杯，再倒酒。「去冰」就是不放冰。</li>");
+        parts.push("<li><b>搅拌</b>：配方标「搅拌」的倒完后要搅；标「分层」的不能搅，倒入顺序必须一致；其余不限顺序。</li>");
+      }
+      const used = new Map();
+      infos.forEach((b) => (b.shakes || []).forEach((s) => used.set(s.name, s)));
+      let table = "";
+      if (used.size) {
+        const rows = [...used.keys()].map((n) => {
+          const c = SHAKE_TABLE[n];
+          const parts2 = c.parts.map(([name, num, juice]) => esc(name) + "×" + num + (juice > 1 ? "（榨 " + juice + " 份汁）" : "")).join(" + ");
+          return "<tr><td><b>" + esc(n) + "</b></td><td>" + parts2 + (c.egg ? " + 鸡蛋液×1" : "") + "</td><td>" + c.yield + " 份</td></tr>";
+        }).join("");
+        table = "<li><b>雪克杯酒液</b>（原料数量按这个比例成倍增加；碎冰只加 1 份；雪克杯最多 6 份液体）：" +
+          '<table><tr><th>酒液</th><th>每批原料</th><th>得到</th></tr>' + rows + "</table></li>";
+      }
+      return '<details class="guide"><summary>酒吧调制规则（本菜单涉及的）</summary><ul>' + parts.join("") + table + "</ul></details>";
+    }
+  
+    // 出品：先是出品温度，再是顾客可点的温度，都用游戏的温度图标
+    // 名称 + 对应图标；没有图标的退回文字标签
+    function iconTags(names, icons) {
+      return (names || []).map((x, k) => (iconUrl(icons && icons[k], x) ? '<span class="tag ic">' + gi(icons && icons[k], x) + "</span>" : '<span class="tag">' + esc(x) + "</span>")).join("");
+    }
+    // 糖：1 白糖，2 零卡糖，3 两种都能放（BuyLogic.gd:54-70）
+    function sugarIcons(f) {
+      const w = { n: "白糖", i: "Ui_icon_state_sweet" }, z = { n: "零卡糖", i: "Ui_icon_state_sweetfree" };
+      const list = f.SugarType === "1" ? [w] : f.SugarType === "2" ? [z] : f.SugarType === "3" ? [w, z] : [];
+      return list.map((x) => '<span class="tag ic">' + gi(x.i, x.n) + "</span>").join("");
+    }
+  
+    function stateIcons(f) {
+      const one = (t) => '<span class="tag ic">' + gi(STATE_ICON[t], t) + "</span>";
+      return (f.finish ? one(f.finish) : "") + (f.can && f.can.length ? ' <span class="arrow">顾客可点</span> ' + f.can.map(one).join("") : "");
+    }
+  
+    function formulaCard(f) {
+      const row = (k, v) => (v ? '<div class="fm-r" data-k="' + k + '"><span class="k">' + k + '</span><span class="v">' + v + "</span></div>" : "");
+      const tags = (arr) => arr.map((x) => '<span class="tag">' + esc(x) + "</span>").join("");
+      const bar = barInfo(f);
+      const ings = (f.ingredients || []).map((i) => {
+        if (i.parts) {
+          // 「N号冰」是破壁出来的复合配料，数字是成分个数，不是份数
+          const parts = partsHtml(i.parts);
+          return '<span class="ing mix"><b class="mn">' + esc(i.name) + "</b>" +
+            (i.machine ? '<span class="arrow">' + esc(i.machine) + "</span>" : "") + '<span class="pt">' + parts + "</span></span>";
+        }
+        const sk = bar && bar.shakes && bar.shakes.find((x) => x.name === i.name);
+        if (sk) {
+          // 雪克杯里摇出来的复合酒液：原料 + 碎冰 → 份数
+          const parts = partsHtml(sk.parts.concat(sk.egg ? [{ name: "鸡蛋液", num: 1 }] : [], [{ name: "碎冰", num: 1 }]));
+          return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">雪克 → ' + sk.yield + ' 份</span><span class="pt">' + parts + "</span></span>";
+        }
+        if (iconUrl(i.icon, i.name)) return '<span class="ing ic' + (f.ordered ? " o" : "") + '">' + gi(i.icon, i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
+        return '<span class="ing' + (f.ordered ? " o" : "") + '">' + esc(i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
+      });
+      const sep = f.ordered ? ' <span class="arrow">→</span> ' : "";
+      const sub = [f.key, (f.types || []).join("/"), f.CupType ? f.CupType + " 杯" : ""].filter(Boolean).join(" · ");
+      return '<div class="fm"><div class="fm-h"><span class="fm-n">' + esc(f.name) + "</span>" +
+        (f.rank ? '<span class="badge">R' + f.rank + "</span>" : "") +
+        '<span class="fm-price">¥' + (f.price || 0) + "</span></div>" +
+        '<div class="fm-s">' + esc(sub) + "</div>" +
+        row("出品", stateIcons(f)) +
+        row("配料", ings.join(sep) + (f.ordered ? ' <span class="arrow">（需按顺序）</span>' : "")) +
+        row("装饰", iconTags(f.condiments, f.condIcons) + (f.top ? iconTags([f.top], [f.topIcon]) : "") + (f.hang ? iconTags([f.hang], [f.hangIcon]) : "")) +
+        row("加料", iconTags(f.extras, f.extraIcons)) +
+        row("采购", tags(f.bag || [])) +
+        row("糖", sugarIcons(f)) +
+        row("设备", tags(f.Machine || [])) +
+        row("人气", f.popMult && f.popMult !== "0" ? "×" + esc(f.popMult) : "") +
+        row("要点", barTags(f)) +
+        barBlock(f) +
+        "</div>";
+    }
+  
+    return { esc, ICONS, iconUrl, gi, formulaCard, barGuide };
+  }
+  root.SubwayView = { create };
+})(typeof window !== "undefined" ? window : globalThis);

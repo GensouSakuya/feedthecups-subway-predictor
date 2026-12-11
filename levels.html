@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>关卡菜单 · Feed The Cups</title>
+<link rel="stylesheet" href="formula.css">
+<style>
+:root {
+  --bg: #0f1420; --bg2: #151b2b; --card: #1a2133; --card2: #20293e; --line: #2a3450;
+  --text: #e8ecf6; --muted: #8d98b5; --accent: #4fd1c5; --accent2: #7c9cff;
+  --r1: #5ad28a; --r2: #f2b84b; --r3: #ff6b6b; --new: #ff9f6b; --radius: 14px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, sans-serif;
+  line-height: 1.5; min-height: 100vh;
+  background:
+    radial-gradient(900px 400px at 10% -10%, rgba(124,156,255,.14), transparent 60%),
+    radial-gradient(800px 380px at 95% 0%, rgba(79,209,197,.10), transparent 60%), var(--bg);
+}
+.wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
+header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
+header h1 span { color: var(--accent); }
+header p { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px 20px; margin-top: 16px; }
+.panel h2 { margin: 0 0 12px; font-size: 15px; font-weight: 600; color: var(--muted); display: flex; align-items: center; gap: 8px; letter-spacing: .5px; }
+.panel h2::before { content: ""; width: 4px; height: 14px; border-radius: 2px; background: var(--accent); }
+.panel h2 small { font-weight: 400; margin-left: auto; font-size: 12px; }
+.groups { display: grid; gap: 10px; }
+.grp { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.grp .gn { flex: 0 0 64px; color: var(--muted); font-size: 13px; }
+.lv {
+  font: inherit; font-size: 13.5px; color: var(--text); background: var(--card2); border: 1px solid var(--line);
+  border-radius: 999px; padding: 4px 14px; cursor: pointer; transition: .15s;
+}
+.lv:hover { border-color: var(--accent); }
+.lv.on { border-color: var(--accent); color: var(--accent); background: rgba(79,209,197,.12); }
+.lv small { color: var(--muted); margin-left: 4px; }
+.facts { display: flex; flex-wrap: wrap; gap: 8px 22px; font-size: 13.5px; }
+.facts .k { color: var(--muted); margin-right: 6px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; align-items: center; }
+.tags .k { color: var(--muted); font-size: 12.5px; }
+.sub { color: var(--muted); font-size: 12px; margin: 14px 0 8px; }
+.empty { color: var(--muted); padding: 16px 0; }
+.foot { margin-top: 24px; color: var(--muted); font-size: 12.5px; line-height: 1.8; }
+
+/* 吸顶工具条 */
+.bar-s {
+  position: sticky; top: 0; z-index: 20; margin: 12px -20px 0; padding: 10px 20px;
+  background: rgba(15,20,32,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+}
+.bar-s button, .bar-s select, .bar-s input[type=search] {
+  font: inherit; font-size: 13.5px; color: var(--text); background: var(--card2); border: 1px solid var(--line);
+  border-radius: 10px; padding: 6px 10px; outline: none;
+}
+.bar-s button { cursor: pointer; }
+.bar-s button:hover, .bar-s select:hover, .bar-s input:focus { border-color: var(--accent); }
+.bar-s button.on { border-color: var(--accent); color: var(--accent); background: rgba(79,209,197,.12); }
+.bar-s .cur { font-weight: 700; font-size: 15px; min-width: 6em; text-align: center; }
+.bar-s input[type=search] { flex: 1 1 200px; min-width: 140px; }
+.bar-s .grow { flex: 1 1 0; }
+.bar-s .hlchip { color: var(--r2); border-color: rgba(242,184,75,.5); }
+.cnt { color: var(--muted); font-size: 12.5px; }
+
+/* 高亮配料：点配料图标 */
+img.gi { cursor: pointer; }
+.fm.dim { opacity: .28; }
+.fm.hit { border-color: var(--r2); box-shadow: 0 0 0 1px rgba(242,184,75,.4); }
+
+/* 紧凑视图：一杯一行，点击展开 */
+.compact .fm-grid { grid-template-columns: 1fr; gap: 6px; }
+.compact .fm:not(.open) { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 18px; padding: 6px 12px; cursor: pointer; }
+.compact .fm:not(.open) .fm-h { flex: 0 0 210px; flex-wrap: nowrap; }
+.compact .fm:not(.open) .fm-n { font-size: 15px; }
+.compact .fm:not(.open) .fm-price { margin-left: auto; }
+.compact .fm:not(.open) .fm-s,
+.compact .fm:not(.open) .bar,
+.compact .fm:not(.open) [data-k="采购"],
+.compact .fm:not(.open) [data-k="设备"],
+.compact .fm:not(.open) [data-k="人气"],
+.compact .fm:not(.open) [data-k="要点"] { display: none; }
+.compact .fm:not(.open) .fm-r { margin-top: 0; align-items: center; }
+.compact .fm:not(.open) .fm-r .k { padding-top: 0; flex-basis: auto; }
+.compact .fm:not(.open) .fm-r .v { flex: 0 1 auto; }
+.compact .fm:not(.open) .gi { width: 24px; height: 24px; }
+.wrap { zoom: var(--zoom, 1); }
+.mk { font: inherit; font-size: 17px; line-height: 1; padding: 0 2px; border: 0; background: none; color: var(--muted); cursor: pointer; }
+.mk.on { color: var(--r2); }
+.mk:hover { color: var(--r2); }
+.fm.marked { border-color: rgba(242,184,75,.45); }
+.shop { display: flex; flex-wrap: wrap; gap: 6px 8px; }
+.shop button {
+  font: inherit; font-size: 13px; color: var(--text); background: var(--card2); border: 1px solid var(--line);
+  border-radius: 999px; padding: 2px 11px; cursor: pointer;
+}
+.shop button { display: inline-flex; align-items: center; gap: 4px; padding: 2px 11px 2px 6px; }
+.shop button .gi { width: 22px; height: 22px; }
+.shop button:hover { border-color: var(--accent); }
+.shop button.on { border-color: var(--r2); color: var(--r2); }
+.shop button b { color: var(--accent2); font-weight: 600; margin-left: 4px; }
+.shop-h { color: var(--muted); font-size: 12.5px; margin: 8px 0 6px; }
+.shop-h:first-child { margin-top: 0; }
+@media (max-width: 700px) {
+  .wrap { padding: 16px 12px 40px; }
+  .compact .fm:not(.open) .fm-h { flex-basis: 100%; }
+  .grp .gn { flex-basis: 100%; }
+  .bar-s { position: static; margin: 10px -12px 0; padding: 8px 12px; gap: 6px; } /* 窄屏工具条有好几行，不吸顶 */
+  .bar-s .cur { min-width: 0; font-size: 14px; flex: 1; text-align: left; }
+  .bar-s input[type=search] { flex-basis: 100%; order: 9; }
+  .cnt { flex-basis: 100%; order: 10; }
+  .panel { padding: 14px 14px; }
+}
+@media (max-width: 480px) { .fm-grid { grid-template-columns: 1fr !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>关卡<span>菜单</span></h1>
+    <p>选一个关卡，查看它所有的饮品和小料配方。　<a href="index.html" style="color:var(--accent2)">地铁挑战预测 →</a></p>
+  </header>
+
+  <div class="panel">
+    <h2>选择关卡<small>点击切换，链接里会记住所选关卡</small></h2>
+    <div class="groups" id="groups"></div>
+  </div>
+
+  <div class="bar-s" id="bar">
+    <button id="prev" title="上一关（←）">◀</button>
+    <span class="cur" id="curName"></span>
+    <button id="next" title="下一关（→）">▶</button>
+    <select id="jump" title="跳转关卡"></select>
+    <input type="search" id="q" placeholder="搜索：饮品名 / 配料，多个词用空格（同时满足）">
+    <select id="sort" title="排序">
+      <option value="rank">按 Rank</option>
+      <option value="price-d">价格 高→低</option>
+      <option value="price-a">价格 低→高</option>
+      <option value="pop">人气 高→低</option>
+      <option value="name">按名称</option>
+    </select>
+    <button id="hlchip" class="hlchip" style="display:none" title="取消高亮"></button>
+    <button id="compact" title="一杯一行；点某一行可展开详情">紧凑</button>
+    <button id="onlymk" title="只显示打了 ★ 的饮品">★ 仅标记</button>
+    <button id="shopbtn" title="汇总本关（或已标记）饮品要采购的原料和设备">采购清单</button>
+    <button id="zout" title="缩小字号">A−</button><button id="zin" title="放大字号">A+</button>
+    <span class="cnt" id="cnt"></span>
+  </div>
+
+  <div id="main"></div>
+
+  <div class="foot">
+    <div>候选范围按游戏规则（<code>call_Formula_init</code>）：配方类型、标签、所需设备都要被关卡满足，杯型要关卡开放（S / M / L），不能加糖的关卡不含带糖的配方。</div>
+    <div>点任意<b>配料图标</b>可高亮所有含这个配料的饮品（再点一次取消）；紧凑视图下点一行可展开 / 收起。</div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script src="predictor.js"></script>
+<script src="icons.js"></script>
+<script src="bar.js"></script>
+<script src="formulaview.js"></script>
+<script>
+(function () {
+  const data = window.SUBWAY_DATA;
+  const { levelPool } = SubwayPredictor.createPredictor(data);
+  const V = SubwayView.create(() => [], { fixed: true });
+  const { esc, gi, iconUrl, formulaCard, barGuide } = V;
+  const $ = (id) => document.getElementById(id);
+  const TYPE_NAME = {
+    MILK: "牛奶", MILKTEA: "奶茶", COFFEE: "咖啡", FRUIT: "水果", TEA: "茶", SOYBEAN: "豆浆", POP: "汽水", HEALTH: "健康",
+    FRUITTEA: "水果茶", SHAKE: "沙冰", ICECREAM: "冰淇淋", WINE: "酒", CAN: "小料",
+  };
+  const truthy = (v) => v === "True" || v === "true" || v === true;
+  const scenes = data.scenes;
+  const idx = (k) => scenes.findIndex((s) => s.key === k);
+
+  // 关卡按名字去掉数字分组：社区店 1 2 3 ……
+  const groups = [];
+  scenes.forEach((s) => {
+    const g = s.key.replace(/\d+$/, "");
+    let e = groups.find((x) => x.name === g);
+    if (!e) groups.push((e = { name: g, list: [] }));
+    e.list.push(s);
+  });
+
+  // 本地保存：偏好（上次的关卡、紧凑、排序、字号）和每关的 ★ 标记
+  const store = {
+    get(k, d) { try { return JSON.parse(localStorage.getItem("ftc-levels-" + k)) || d; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem("ftc-levels-" + k, JSON.stringify(v)); } catch (e) { /* 隐私模式等：忽略 */ } },
+  };
+  const prefs = Object.assign({ level: "", compact: false, sort: "rank", zoom: 1 }, store.get("prefs", {}));
+  const marks = store.get("marks", {}); // { 关卡: [配方 key] }
+  const savePrefs = () => store.set("prefs", prefs);
+  const isMarked = (f) => (marks[cur] || []).includes(f.key);
+
+  let cur = decodeURIComponent(location.hash.slice(1));
+  if (idx(cur) < 0) cur = idx(prefs.level) >= 0 ? prefs.level : idx("社区店1") >= 0 ? "社区店1" : scenes[0].key;
+  let hl = ""; // 高亮的配料名
+  let compact = !!prefs.compact;
+  let onlyMk = false;
+  let showShop = false;
+  let pool = null;
+
+  // 一个配方要买 / 备的原料（名字 -> 图标）：配料、加料、装饰、挂杯、袋装；
+  // 复合配料（N号冰、雪克杯酒液）展开成它的成分；水和碎冰是做出来的，不算采购
+  const SKIP = new Set(["水", "碎冰"]);
+  const ICON_BY_NAME = data.iconByName || {};
+  const needCache = new Map();
+  function needsOf(f) {
+    if (needCache.has(f.key)) return needCache.get(f.key);
+    const out = new Map();
+    const add = (n, icon) => { if (n && !SKIP.has(n) && !out.has(n)) out.set(n, icon || ICON_BY_NAME[n] || ""); };
+    const bar = SubwayBar.barInfo(f);
+    (f.ingredients || []).forEach((i) => {
+      const sk = bar && bar.shakes && bar.shakes.find((x) => x.name === i.name);
+      if (sk) { sk.parts.forEach((p) => add(p.name, p.icon)); if (sk.egg) add("鸡蛋液"); }
+      else if (i.parts) i.parts.forEach((p) => add(p.name, p.icon));
+      else add(i.name, i.icon);
+    });
+    (f.extras || []).forEach((n, k) => add(n, (f.extraIcons || [])[k]));
+    (f.condiments || []).forEach((n, k) => add(n, (f.condIcons || [])[k]));
+    add(f.top, f.topIcon);
+    add(f.hang, f.hangIcon);
+    (f.bag || []).forEach((n) => add(n));
+    needCache.set(f.key, out);
+    return out;
+  }
+  // 搜索 / 高亮用的名字：饮品名、配料名（含复合配料本身）、采购的原料
+  function namesOf(f) {
+    const s = new Set([f.name, ...needsOf(f).keys()]);
+    (f.ingredients || []).forEach((i) => s.add(i.name));
+    return [...s];
+  }
+  const pops = (f) => Number(f.popMult) || 0;
+  const SORTS = {
+    rank: (a, b) => a.rank - b.rank || b.price - a.price,
+    "price-d": (a, b) => b.price - a.price,
+    "price-a": (a, b) => a.price - b.price,
+    pop: (a, b) => pops(b) - pops(a) || b.price - a.price,
+    name: (a, b) => String(a.name).localeCompare(String(b.name), "zh"),
+  };
+
+  function renderGroups() {
+    $("groups").innerHTML = groups.map((g) =>
+      '<div class="grp"><span class="gn">' + esc(g.name) + "</span>" +
+      g.list.map((s) => '<button class="lv' + (s.key === cur ? " on" : "") + '" data-k="' + esc(s.key) + '">' +
+        esc(s.key) + "<small>" + esc((s.Tag || []).join("/")) + "</small></button>").join("") + "</div>").join("");
+    $("jump").innerHTML = scenes.map((s) => '<option value="' + esc(s.key) + '"' + (s.key === cur ? " selected" : "") + ">" + esc(s.key) + "</option>").join("");
+    $("curName").textContent = cur;
+  }
+
+  const tagRow = (k, arr) => (arr && arr.length
+    ? '<div class="tags"><span class="k">' + k + "</span>" + arr.map((x) => '<span class="tag">' + esc(x) + "</span>").join("") + "</div>" : "");
+
+  // 采购清单：有 ★ 标记的饮品就只算标记的，否则算本关全部；按用到的配方数排序
+  function shopPanel() {
+    const all = pool.menu.concat(pool.extras);
+    const marked = all.filter(isMarked);
+    const list = marked.length ? marked : all;
+    const tally = new Map(); // 名字 -> { n, icon }
+    list.forEach((f) => needsOf(f).forEach((icon, name) => {
+      const t = tally.get(name) || tally.set(name, { n: 0, icon }).get(name);
+      t.n++;
+    }));
+    const rows = [...tally].sort((a, b) => b[1].n - a[1].n || String(a[0]).localeCompare(String(b[0]), "zh"));
+    const equip = new Map();
+    list.forEach((f) => (f.Machine || []).forEach((m) => equip.set(m, (equip.get(m) || 0) + 1)));
+    const chips = rows.map(([n, t]) => '<button data-hl="' + esc(n) + '"' + (hl === n ? ' class="on"' : "") + ">" + gi(t.icon, n) + (iconUrl(t.icon, n) ? "<span>" + esc(n) + "</span>" : "") + "<b>×" + t.n + "</b></button>").join("");
+    return '<div class="panel"><h2>采购清单<small>' + (marked.length ? "按 " + marked.length + " 个 ★ 标记的配方" : "本关全部 " + list.length + " 个配方") + " · " + rows.length + " 种原料" +
+      "</small></h2>" +
+      '<div class="shop-h">×N = 用到它的配方数；点一下高亮用到它的饮品。水和碎冰不算；N号冰、雪克酒液已拆成成分</div><div class="shop">' + chips + "</div>" +
+      (equip.size ? '<div class="shop-h">部分配方额外要求的设备</div><div class="shop">' + [...equip].map(([m, c]) => '<button disabled>' + esc(m) + "<b>×" + c + "</b></button>").join("") + "</div>" : "") + "</div>";
+  }
+
+  // 渲染一个关卡：关卡信息 + 配方卡片（搜索 / 排序 / 高亮后）
+  function renderMain() {
+    pool = pool && pool.scene.key === cur ? pool : levelPool(cur);
+    const s = pool.scene;
+    const facts = [
+      ["饮品类型", (s.Type || []).map((t) => TYPE_NAME[t] || t).join("、")],
+      ["杯型", ["S", "M", "L"].filter((c) => truthy(s[c])).join(" / ") || "无"],
+      ["糖", truthy(s.Sugar) ? "有" : "无"],
+    ].map(([k, v]) => '<span><span class="k">' + k + "</span>" + esc(v) + "</span>").join("");
+
+    const terms = $("q").value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const sort = SORTS[$("sort").value];
+    const match = (f) => {
+      if (!terms.length) return true;
+      const hay = namesOf(f).concat(f.key, f.types || []).join("|").toLowerCase();
+      return terms.every((t) => hay.includes(t));
+    };
+    const card = (f) => {
+      const hit = hl && namesOf(f).includes(hl);
+      const mk = isMarked(f);
+      const cls = (hl ? (hit ? " hit" : " dim") : "") + (mk ? " marked" : "");
+      return formulaCard(f)
+        .replace('<div class="fm"', '<div class="fm' + cls + '" data-key="' + esc(f.key) + '"')
+        .replace('<div class="fm-h">', '<div class="fm-h"><button class="mk' + (mk ? " on" : "") + '" title="标记 / 取消标记">' + (mk ? "★" : "☆") + "</button>");
+    };
+    const keep = (f) => match(f) && (!onlyMk || isMarked(f));
+    const menu = pool.menu.filter(keep).sort(sort);
+    const extras = pool.extras.filter(keep).sort(sort);
+    const grid = (list) => '<div class="fm-grid">' + list.map(card).join("") + "</div>";
+    $("cnt").textContent = "饮品 " + menu.length + (terms.length || onlyMk ? " / " + pool.menu.length : "") + " · 小料 " + extras.length;
+    document.body.classList.toggle("compact", compact);
+    $("onlymk").classList.toggle("on", onlyMk);
+    $("shopbtn").classList.toggle("on", showShop);
+    $("main").innerHTML =
+      '<div class="panel"><h2>' + esc(cur) + "<small>" + esc((s.Tag || []).join(" / ")) + "</small></h2>" +
+      '<div class="facts">' + facts + "</div>" + tagRow("设备", s.Machine) + tagRow("小料标签", s.Can) + "</div>" +
+      (showShop ? shopPanel() : "") +
+      '<div class="panel"><h2>饮品<small>共 ' + pool.menu.length + " 种</small></h2>" +
+      (menu.length ? (compact ? "" : barGuide({ menu, extras: [] })) + grid(menu) : '<div class="empty">没有符合的饮品</div>') +
+      (extras.length ? '<div class="sub">小料（共 ' + pool.extras.length + " 种）</div>" + grid(extras) : "") + "</div>";
+    const chip = $("hlchip");
+    chip.style.display = hl ? "" : "none";
+    chip.textContent = "高亮：" + hl + " ✕";
+  }
+
+  function render() {
+    renderGroups();
+    renderMain();
+    document.title = cur + " · 关卡菜单";
+    prefs.level = cur;
+    savePrefs();
+  }
+  function go(k) {
+    if (idx(k) < 0 || k === cur) return;
+    cur = k;
+    hl = "";
+    history.replaceState(null, "", "#" + encodeURIComponent(cur));
+    render();
+    window.scrollTo({ top: 0 });
+  }
+  const step = (d) => go(scenes[(idx(cur) + d + scenes.length) % scenes.length].key);
+
+  $("groups").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-k]");
+    if (b) go(b.dataset.k);
+  });
+  $("jump").addEventListener("change", (e) => go(e.target.value));
+  $("prev").addEventListener("click", () => step(-1));
+  $("next").addEventListener("click", () => step(1));
+  $("q").addEventListener("input", renderMain);
+  $("sort").addEventListener("change", () => { prefs.sort = $("sort").value; savePrefs(); renderMain(); });
+  $("compact").addEventListener("click", () => {
+    compact = !compact;
+    prefs.compact = compact;
+    savePrefs();
+    $("compact").classList.toggle("on", compact);
+    renderMain();
+  });
+  $("onlymk").addEventListener("click", () => { onlyMk = !onlyMk; renderMain(); });
+  $("shopbtn").addEventListener("click", () => { showShop = !showShop; renderMain(); });
+  const applyZoom = () => document.documentElement.style.setProperty("--zoom", prefs.zoom);
+  const zoom = (d) => { prefs.zoom = Math.min(1.5, Math.max(0.8, Math.round((prefs.zoom + d) * 100) / 100)); savePrefs(); applyZoom(); };
+  $("zin").addEventListener("click", () => zoom(0.1));
+  $("zout").addEventListener("click", () => zoom(-0.1));
+  $("hlchip").addEventListener("click", () => { hl = ""; renderMain(); });
+  $("main").addEventListener("click", (e) => {
+    const sh = e.target.closest("button[data-hl]");
+    if (sh) { hl = hl === sh.dataset.hl ? "" : sh.dataset.hl; renderMain(); return; }
+    const mk = e.target.closest("button.mk");
+    if (mk) {
+      const key = mk.closest(".fm").dataset.key;
+      const arr = marks[cur] || (marks[cur] = []);
+      const i = arr.indexOf(key);
+      if (i >= 0) arr.splice(i, 1); else arr.push(key);
+      if (!arr.length) delete marks[cur];
+      store.set("marks", marks);
+      renderMain();
+      return;
+    }
+    const img = e.target.closest("img.gi");
+    const n = img && img.getAttribute("title");
+    if (n && pool.menu.concat(pool.extras).some((f) => namesOf(f).includes(n))) { // 点配料图标：高亮 / 取消（温度、糖的图标不算）
+      hl = hl === n ? "" : n;
+      renderMain();
+      return;
+    }
+    const fm = e.target.closest(".fm");
+    if (compact && fm && !e.target.closest("details, a")) fm.classList.toggle("open");
+  });
+  document.addEventListener("keydown", (e) => {
+    if (/^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "ArrowLeft") step(-1);
+    else if (e.key === "ArrowRight") step(1);
+    else if (e.key === "/") { e.preventDefault(); $("q").focus(); }
+  });
+  window.addEventListener("hashchange", () => go(decodeURIComponent(location.hash.slice(1))));
+  $("sort").value = prefs.sort in SORTS ? prefs.sort : "rank";
+  $("compact").classList.toggle("on", compact);
+  applyZoom();
+  render();
+})();
+</script>
+</body>
+</html>

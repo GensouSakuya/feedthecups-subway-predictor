@@ -134,7 +134,8 @@
     }
 
     // 配方：复现 call_Formula_init / call_Menu_init
-    function pickMenu(scene, devils, r) {
+    // 关卡的候选配方：levelMenu 是能上菜单的饮品，extraMenu 是能上小料的配方
+    function candidates(scene, devils) {
       const S = truthy(scene.S);
       const L = truthy(scene.L);
       const M = truthy(scene.M) || devils.includes("难度-小变中") || devils.includes("难度-新增鲜柠汁M");
@@ -159,6 +160,11 @@
         }
       }
 
+      return { levelMenu, extraMenu };
+    }
+
+    function pickMenu(scene, devils, r) {
+      const { levelMenu, extraMenu } = candidates(scene, devils);
       const canPick = [];
       for (const [k, f] of levelMenu) {
         if (10 >= toInt(f.Rank) && !canPick.includes(k)) canPick.push(k);
@@ -454,7 +460,16 @@
       };
     }
 
-    return { predict, seedOf, simulate, applyPick, rewardPool, drawThree, cardByKey };
+    // 一个关卡的全部配方（固定关卡页用，不过滤 Rank）：menu = cur_LevelMenu，extras = cur_ExtraMenu（OrderLogic.gd:111-181）
+    function levelPool(sceneKey) {
+      const scene = sceneByKey.get(sceneKey);
+      if (!scene) return null;
+      const { levelMenu, extraMenu } = candidates(scene, []);
+      const withRank = (f) => Object.assign({ rank: toInt(f.Rank) }, f);
+      return { scene, menu: [...levelMenu.values()].map(withRank), extras: [...extraMenu.values()].map(withRank) };
+    }
+
+    return { levelPool, predict, seedOf, simulate, applyPick, rewardPool, drawThree, cardByKey };
   }
 
   const api = { PCG32, createPredictor, GIFT_ROUNDS };

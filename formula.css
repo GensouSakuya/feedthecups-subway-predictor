@@ -1,0 +1,57 @@
+/* 配方卡片 / 酒吧说明的样式，index.html 和 levels.html 共用 */
+.badge {
+  font-size: 11px; padding: 1px 7px; border-radius: 6px; font-weight: 600;
+  background: rgba(124,156,255,.18); color: var(--accent2);
+}
+.badge.new { background: rgba(255,159,107,.2); color: var(--new); }
+.badge.up { background: rgba(79,209,197,.2); color: var(--accent); }
+.badge.dup { background: rgba(141,152,181,.2); color: var(--muted); }
+.badge.rk { background: rgba(242,184,75,.16); color: var(--r2); }
+.bar { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--line); font-size: 12.5px; line-height: 1.65; }
+.bar .bh { font-weight: 600; color: var(--accent2); display: flex; gap: 8px; flex-wrap: wrap; align-items: baseline; }
+.bar .bh small { color: var(--muted); font-weight: 400; }
+.bar ol, .bar ul { margin: 4px 0 4px 18px; padding: 0; }
+.bar ul { color: var(--muted); }
+.bar table { border-collapse: collapse; width: 100%; margin-top: 4px; }
+.bar td { padding: 2px 6px 2px 0; vertical-align: top; }
+.bar td.lv { white-space: nowrap; color: var(--muted); }
+.bar td .way { display: block; }
+.bar td .way.alt { color: var(--muted); }
+.bar .gi { width: 22px; height: 22px; }
+.bar img.pop { width: 20px; height: 20px; vertical-align: -5px; }
+  .bar .req { color: var(--r2); font-size: 11px; margin-left: 4px; }
+.bar .st { color: var(--muted); }
+.guide { margin-bottom: 14px; padding: 10px 14px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); font-size: 13px; line-height: 1.7; }
+.guide summary { cursor: pointer; color: var(--accent2); font-weight: 600; }
+.guide ul { margin: 6px 0 6px 18px; padding: 0; color: var(--muted); }
+.guide li b { color: var(--text); font-weight: 600; }
+.guide table { border-collapse: collapse; margin: 6px 0; }
+.guide td, .guide th { padding: 2px 14px 2px 0; text-align: left; font-weight: 400; }
+.guide th { color: var(--muted); }
+.fm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.fm { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.fm-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fm-n { font-weight: 700; font-size: 16px; }
+.fm-price { margin-left: auto; color: var(--r2); font-weight: 700; font-variant-numeric: tabular-nums; }
+.fm-s { color: var(--muted); font-size: 12px; margin: 2px 0 8px; }
+.fm-r { display: flex; gap: 8px; margin-top: 6px; font-size: 13px; align-items: flex-start; }
+.fm-r .k { flex: 0 0 40px; color: var(--muted); font-size: 12px; padding-top: 5px; }
+.fm-r .v { flex: 1; display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
+.ing { background: rgba(124,156,255,.14); border-radius: 6px; padding: 1px 8px; font-size: 12.5px; }
+.ing b { color: var(--accent2); font-weight: 600; margin-left: 2px; }
+.ing.o { background: rgba(79,209,197,.14); }
+.arrow { color: var(--muted); font-size: 11px; }
+.gi { width: 26px; height: 26px; vertical-align: middle; }
+.ing.ic, .tag.ic { display: inline-flex; align-items: center; gap: 1px; padding: 0; background: none; border: 0; }
+.ing.ic b { font-size: 12px; margin-left: 0; }
+.ing.ic.o .gi { filter: drop-shadow(0 0 3px rgba(79,209,197,.7)); }
+.ing.mix .gi { width: 22px; height: 22px; }
+.ing.mix .pt { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 0 3px; }
+.ing.mix .pt .pl { color: var(--muted); }
+.ing.mix .pt i { font-style: normal; color: var(--muted); font-size: 11px; }
+.fm-r .v .sep { color: var(--muted); font-size: 12px; }
+.tag { background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 0 7px; font-size: 12px; color: var(--muted); }
+
+.ing.mix { background: rgba(255,159,107,.12); border: 1px solid rgba(255,159,107,.35); display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
+.ing.mix .mn { color: var(--new); font-weight: 700; margin: 0; }
+.ing.mix .pt { color: var(--text); }
