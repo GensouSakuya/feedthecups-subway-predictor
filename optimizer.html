@@ -136,6 +136,11 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   <div class="panel">
     <h2>搜索</h2>
     <div class="run">
+      <label>人数
+        <select id="players" title="人数影响卡牌数值倍率（1 / 2 / 3 / 4 人 = ×2 / 1.5 / 1.2 / 1）和满额目标">
+          <option value="1">1 人</option><option value="2">2 人</option><option value="3">3 人</option><option value="4">4 人</option>
+        </select>
+      </label>
       <label>搜索强度
         <select id="width">
           <option value="50">极速 50（约 1~5 秒）</option>
@@ -160,7 +165,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   <div id="out"></div>
 
   <div class="foot">
-    <div><b>评估</b>：卡组好坏用金额计算器（<code>income.js</code>）算「到满额需要多少杯」，目标是 1 人通关的满额营业额。它没有计入的卡（见方案下的「未计入」）会被当成没有收益。</div>
+    <div><b>评估</b>：卡组好坏用金额计算器（<code>income.js</code>）算「到满额需要多少杯」，目标是所选人数通关的满额营业额，卡牌数值按人数换算（1 / 2 / 3 / 4 人 = ×2 / 1.5 / 1.2 / 1）。它没有计入的卡（见方案下的「未计入」）会被当成没有收益。</div>
     <div><b>搜索</b>：按轮次的束搜索，是启发式，不保证全局最优；搜索强度越高越接近最优，不同强度的结果可能不同；实测强度低时可能差很多（同一天 100 档要 29 杯，600 档就到 17 杯），到 1500 左右基本稳定，再往上只有零星改进。用时随日期和卡池浮动，括号里是大致范围。方案之间至少差 2 张卡。</div>
     <div><b>必备卡</b>：勾选升级卡（带 +）会自动要求先拿到基础卡；勾基础卡时，之后升级成 + 版也算满足。</div>
     <div><b>重抽</b>：每轮第 k 次重抽花 <code>int(k × 0.03 × (起始资金 + 1000))</code>，累计不超过起始资金，与预测页一致。</div>
@@ -223,21 +228,24 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   let pred = null;
   let cards = [];
   let selected = new Set();
+  let players = 1; // 人数（1~4）
   let running = false;
   let cancel = false;
 
   function writeHash() {
     const req = Array.from(selected).map(encodeURIComponent).join(",");
-    history.replaceState(null, "", "#" + fmt(current) + (req ? "&req=" + req : ""));
+    history.replaceState(null, "", "#" + fmt(current) + (req ? "&req=" + req : "") + (players > 1 ? "&n=" + players : ""));
   }
   function parseHash(h) {
-    const m = /^#?(\d{4}-\d{2}-\d{2})(?:&req=(.*))?$/.exec(h);
+    const m = /^#?(\d{4}-\d{2}-\d{2})((?:&(?:req=[^&]*|n=[1-4]))*)$/.exec(h);
     if (!m) return null;
     const dt = parse(m[1]);
     if (!dt) return null;
     let req = [];
-    try { req = m[2] ? m[2].split(",").map(decodeURIComponent).filter(Boolean) : []; } catch (e) { /* 忽略坏链接 */ }
-    return { dt, req };
+    const r = /&req=([^&]*)/.exec(m[2]);
+    try { req = r && r[1] ? r[1].split(",").map(decodeURIComponent).filter(Boolean) : []; } catch (e) { /* 忽略坏链接 */ }
+    const n = /&n=([1-4])/.exec(m[2]);
+    return { dt, req, players: n ? +n[1] : 1 };
   }
 
   function select(dt, req, silent) {
@@ -255,8 +263,8 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
 
   function renderInfo() {
     const p = pred;
-    const start = I.simulateIncome(p, p.finalCards.map((c) => c.key));
-    const target = p.reward.clear.rows[0].need;
+    const start = I.simulateIncome(p, p.finalCards.map((c) => c.key), { players });
+    const target = p.reward.clear.rows[players - 1].need;
     const cost = (k) => Math.trunc(k * 0.03 * (p.scene.funds + 1000));
     $("seedInfo").innerHTML = "种子 <b>" + p.seed + "</b>";
     $("info").innerHTML =
@@ -266,7 +274,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
         '<div class="stat"><div class="k">事件</div><div class="v"' + tipAttr(p.event.name, p.event.info) + ">" + esc(p.event.name) + "</div></div>" +
         '<div class="stat"><div class="k">起始资金（重抽预算）</div><div class="v">' + fmtN(p.scene.funds) + "</div></div>" +
         '<div class="stat"><div class="k">重抽单价</div><div class="v"' + tipAttr("重抽费用", "第 1 次 " + fmtN(cost(1)) + "\n第 2 次 " + fmtN(cost(2)) + "\n第 3 次 " + fmtN(cost(3)) + "\n每轮清零，累计不超过起始资金") + ">" + fmtN(cost(1)) + " 起</div></div>" +
-        '<div class="stat"><div class="k">满额营业额（1 人通关）</div><div class="v"' + tipAttr("满额所需营业额（单人通关）", rewardTip(p.reward)) + ">" + fmtN(target) + "</div></div>" +
+        '<div class="stat"><div class="k">满额营业额（' + players + ' 人通关）</div><div class="v"' + tipAttr("满额所需营业额（" + players + " 人通关）", rewardTip(p.reward)) + ">" + fmtN(target) + "</div></div>" +
         '<div class="stat"><div class="k">开局卡组到满额</div><div class="v">' + (start.impossible ? "无法达成" : start.reached ? fmtN(start.cups) + " 杯" : "3000 杯内达不到") + "</div></div>" +
       "</div>" +
       '<div class="sub">难度词条</div><div class="chips">' +
@@ -307,7 +315,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   });
   $("filter").addEventListener("input", renderPool);
   $("clear").addEventListener("click", () => { selected.clear(); renderPool(); writeHash(); });
-  $("back").addEventListener("click", () => { location.href = "index.html#" + fmt(current); });
+  $("back").addEventListener("click", () => { location.href = "index.html#" + fmt(current) + (players > 1 ? "&n=" + players : ""); });
   $("prev").addEventListener("click", () => select(addDays(current, -1), Array.from(selected)));
   $("next").addEventListener("click", () => select(addDays(current, 1), Array.from(selected)));
   $("today").addEventListener("click", () => select(parse(fmt(new Date())), Array.from(selected)));
@@ -335,7 +343,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
         return '<span class="' + (r.ok ? "ok" : "no") + '">' + (r.ok ? "✔ " : "✘ ") + ci(c) + esc(c ? c.name : r.key) + (r.auto ? "（极限出杯日自动加入）" : "") + "</span>";
       }).join("　") + "</div>" : "";
     const list = (a, why) => a.length ? "<ul>" + a.map((c) => "<li>" + ci(c) + "<b>" + esc(c.name) + "</b>" + (why ? "：" + esc(c.why) : "") + "</li>").join("") + "</ul>" : "<ul><li>（无）</li></ul>";
-    const hash = "index.html#" + fmt(current) + "&p=" + pl.steps;
+    const hash = "index.html#" + fmt(current) + "&p=" + pl.steps + (players > 1 ? "&n=" + players : "");
     return '<div class="plan' + (i === 0 && !fallback ? " first" : "") + '">' +
       '<div class="plan-h"><span class="rank">' + (fallback ? "最接近的方案" : "方案 " + (i + 1)) + "</span>" +
       '<span class="big"><b>' + cups + "</b> <small>到满额</small></span>" +
@@ -374,6 +382,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
     let res;
     try {
       res = await O.search(pred, Array.from(selected), {
+        players,
         width: +$("width").value,
         onProgress: (done, total) => { bar.style.width = (done / total * 100) + "%"; $("msg").textContent = "搜索中… 第 " + Math.min(done + 1, total) + " / " + total + " 轮"; },
         shouldCancel: () => cancel,
@@ -396,8 +405,15 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   });
   $("stop").addEventListener("click", () => { cancel = true; });
 
+  $("players").addEventListener("change", (e) => {
+    players = +e.target.value;
+    $("out").innerHTML = "";
+    $("msg").textContent = "";
+    writeHash();
+    renderInfo();
+  });
   const init = parseHash(location.hash);
-  if (init) select(init.dt, init.req, true);
+  if (init) { players = init.players; $("players").value = String(players); select(init.dt, init.req, true); }
   else select(parse(fmt(new Date())), [], true);
 })();
 </script>

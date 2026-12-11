@@ -111,14 +111,15 @@
 
     /*
      * pred：predict() 的结果。required：必备卡的 key 数组。
-     * opts：{ width 总束宽, maxRerollsPerRound, target, onProgress(done, total), shouldCancel() }
+     * opts：{ players（1~4）, width 总束宽, maxRerollsPerRound, target, onProgress(done, total), shouldCancel() }
      * 返回 { plans（最多 3 套，按杯数从少到多）, best 不满足必备卡时最接近的一套, stats }
      */
     async function search(pred, required, opts) {
       opts = opts || {};
       const width = opts.width || 120;
       const maxK = opts.maxRerollsPerRound == null ? 8 : opts.maxRerollsPerRound;
-      const target = opts.target != null ? opts.target : pred.reward.clear.rows[0].need;
+      const players = opts.players || 1;
+      const target = opts.target != null ? opts.target : pred.reward.clear.rows[players - 1].need;
       const budget = pred.scene.funds;
       const level = pred.level;
       const base = pred.finalCards.map((c) => c.key);
@@ -144,13 +145,13 @@
         evals++;
         const scoreOf = (r) => (r.reached ? r.cups - (r.total - target) / r.avg // 杯数是整数，减去超出目标的部分，让同杯数的方案能分出高下
           : MAX_CUPS + (1 - r.total / target) * MAX_CUPS);
-        let r = I.simulateIncome(pred, owned, { target, maxCups: MAX_CUPS });
+        let r = I.simulateIncome(pred, owned, { target, players, maxCups: MAX_CUPS });
         let score, possible = true;
         if (r.impossible) {
           // 做不到不能直接剪掉，否则「先选平行时间」这条路的所有中间卡组都被丢掉。
           // 按「如果已经有平行时间」估一个潜力分，排在真正做得到的卡组后面
           possible = false;
-          r = I.simulateIncome(pred, owned.concat([PARALLEL]), { target, maxCups: MAX_CUPS });
+          r = I.simulateIncome(pred, owned.concat([PARALLEL]), { target, players, maxCups: MAX_CUPS });
           score = r.impossible ? Infinity : PENALTY + scoreOf(r);
         } else score = scoreOf(r);
         const out = { score, reached: possible && !!r.reached, cups: possible ? r.cups : null, total: r.total };
@@ -260,7 +261,7 @@
       }
       const toPlan = (n) => {
         const rp = replay(pred, n.steps.split("").map((c) => (c === "r" ? "r" : +c)));
-        const r = I.simulateIncome(pred, rp.owned, { target, maxCups: MAX_CUPS });
+        const r = I.simulateIncome(pred, rp.owned, { target, players, maxCups: MAX_CUPS });
         return {
           steps: n.steps,
           deck: rp.owned.map(view),

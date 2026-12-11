@@ -46,6 +46,9 @@
 
   const baseName = (key) => key.replace(/\+$/, "");
 
+  // GameLogic.return_Multiplayer()：卡牌数值倍率，按人数 1 / 2 / 3 / 4 人 = 2 / 1.5 / 1.2 / 1
+  const PLAYER_M = { 1: 2, 2: 1.5, 3: 1.2, 4: 1 };
+
   function createIncome(data) {
     const cardByKey = new Map(data.cards.map((c) => [c.key, c]));
 
@@ -268,12 +271,13 @@
 
     /*
      * pred：predict() 的结果（用到 menu、devils、reward）。ownedKeys：当前卡组。
-     * opts：{ target, maxCups, multiplayer }。
+     * opts：{ players（1~4，默认 1）, target, maxCups, multiplayer }。人数决定卡牌数值倍率 M（GameLogic.return_Multiplayer）和默认的满额目标。
      */
     function simulateIncome(pred, ownedKeys, opts) {
       opts = opts || {};
-      const M = opts.multiplayer == null ? 2 : opts.multiplayer; // return_Multiplayer()：1 人 = 2
-      const target = opts.target != null ? opts.target : pred.reward.clear.rows[0].need;
+      const players = opts.players || 1;
+      const M = opts.multiplayer != null ? opts.multiplayer : PLAYER_M[players]; // return_Multiplayer()
+      const target = opts.target != null ? opts.target : pred.reward.clear.rows[players - 1].need;
       const maxCups = opts.maxCups || MAX_CUPS;
       const gate = gatesOf(pred);
       const K = buildK(ownedKeys);
@@ -388,7 +392,7 @@
     return { simulateIncome };
   }
 
-  const api = { createIncome, MAX_CUPS };
+  const api = { createIncome, MAX_CUPS, PLAYER_M };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SubwayIncome = api;
 })(typeof window !== "undefined" ? window : globalThis);
