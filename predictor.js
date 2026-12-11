@@ -77,6 +77,12 @@
   // 通关（GameOverType == 0）上限 ×3，未通关上限 ÷2。
   const REWARD_RATE_CLEAR = { 1: 2, 2: 1.5, 3: 1.1, 4: 0.8 }; // %
   const REWARD_RATE_FAIL = { 1: 1, 2: 0.75, 3: 0.55, 4: 0.4 };
+  // 客流：GameUI.call_curTraffic_set（特殊关卡分支）/ _curTraffic_set / _Timer_Set。
+  // 每小时来的客人数 = 当小时客流 % × PV_Customer；PV_Customer = PV_Max × (天数 + 31) / 100，天数固定 7
+  const PV_LIST = [12, 15, 18, 21, 24, 27, 30, 33, 36, 39];
+  const SUBWAY_DAY = 7;
+  // 客流等级文案（CardTranslation_zh 的「信息-客流N」；游戏只有 1~9，10 级没有文案）
+  const TRAFFIC_NAMES = ["门可罗雀", "寥寥无几", "平淡无奇", "人来人往", "络绎不绝", "人潮涌动", "门庭若市", "人满为患", "恶魔也疯狂"];
   const OPEN_TIME = 11;
   const CLOSE_TIME = 20;
   const RANDOM_UPDATES = 8;
@@ -104,9 +110,44 @@
       .filter((c) => c.Rank === "T" && c.MainType === "0" && c.UnlockType === "-1")
       .map((c) => c.key);
 
+    // 卡牌说明按人数代入（Info.gd return_ColorInfo）：InfoType2 为 1 的数值 × return_Multiplayer()（1 / 2 / 3 / 4 人 = 2 / 1.5 / 1.2 / 1），
+    // 为 2 的数值 × int(4 / 人数)。游戏里卡牌说明显示的就是按当前人数换算后的数，data 里的 info 是未换算的原值
+    let players = 1;
+    const setPlayers = (n) => { players = n >= 1 && n <= 4 ? n : 1; };
+    const MULT1 = { 1: 2, 2: 1.5, 3: 1.2, 4: 1 };
+    const fmtVal = (x) => String(+Number(x).toPrecision(6));
+    function infoOf(key) {
+      const c = cardByKey.get(key);
+      if (!c) return { info: "", byPlayers: false };
+      if (!c.infoT) return { info: c.info || "", byPlayers: false };
+      const vals = c.infoVals || [];
+      const types = c.infoTypes || [];
+      const value = (i, n) => {
+        const raw = vals[i] != null ? String(vals[i]) : null;
+        const num = raw == null ? i : parseFloat(raw);
+        let x = Number.isNaN(num) ? i : num;
+        const t = types[i] || 0;
+        if (t === 1) x *= MULT1[n];
+        else if (t === 2) x *= Math.trunc(4 / n);
+        return fmtVal(x) + (raw != null && raw.includes("%") ? "%" : "");
+      };
+      const affected = [];
+      c.infoT.replace(/\u27e6(\d+)\u27e7/g, (_, d) => {
+        const i = +d;
+        if ((types[i] === 1 || types[i] === 2) && !affected.includes(i)) affected.push(i);
+        return "";
+      });
+      const text = (n) => c.infoT.replace(/\u27e6(\d+)\u27e7/g, (_, d) => value(+d, n));
+      const line = affected.length
+        ? "\n各人数（1 / 2 / 3 / 4 人）：" + affected.map((i) => [1, 2, 3, 4].map((n) => value(i, n)).join(" / ")).join("；")
+        : "";
+      return { info: text(players) + line, byPlayers: affected.length > 0 };
+    }
+
     const cardInfo = (key) => {
       const c = cardByKey.get(key);
-      return c ? { key, name: c.name, info: c.info, icon: c.icon || "" } : { key, name: key, info: "", icon: "" };
+      const i = infoOf(key);
+      return c ? { key, name: c.name, info: i.info, byPlayers: i.byPlayers, icon: c.icon || "" } : { key, name: key, info: "", icon: "" };
     };
 
     // _value = int(rate / 100 * 营业额)，达到上限所需的最小营业额
@@ -127,6 +168,53 @@
         clear: { cap: clearCap, rows: rows(REWARD_RATE_CLEAR, clearCap) },
         fail: { cap: failCap, rows: rows(REWARD_RATE_FAIL, failCap) },
       };
+    }
+
+    // 地铁当天的客流估算。只算关卡本身 + 高峰时段 + 「每日随机高峰期」词条（取期望）；
+    // 不含卡牌（开店 / 闭店客流）、代价（冷清）带来的变化，也不扣掉等太久走掉的客人
+    function trafficOf(scene, peak, devils) {
+      const table = scene.Traffic || [];
+      const rushOn = devils.includes("难度-每日随机高峰期");
+      // 某个客流等级（PV 1~10）下的客人数
+      const calc = (pv) => {
+        const base = PV_LIST[pv - 1];
+        const pvMax = (base + (pv - 1) * (base / 3)) / 100;
+        const share = Math.min(pvMax, (pvMax * (SUBWAY_DAY + 31)) / 100); // PV_Customer
+        const hours = [];
+        for (let h = OPEN_TIME; h < CLOSE_TIME; h++) {
+          const t = h === peak ? 100 : (table[h] != null ? table[h] : 50);
+          hours.push({ h, traffic: t, customers: t * share });
+        }
+        let customers = hours.reduce((a, x) => a + x.customers, 0);
+        // 每日随机高峰期：营业开始后随机一个整点（开店 ~ 闭店前 1 小时）客流变 100，取各小时等概率的期望
+        let rush = 0;
+        if (rushOn) {
+          const cand = hours.filter((x) => x.h < CLOSE_TIME - 1);
+          rush = cand.reduce((a, x) => a + Math.max(0, 100 - x.traffic) * share, 0) / cand.length;
+          customers += rush;
+        }
+        return { pv, pvMax, share, hours, rush, customers };
+      };
+      const pv = Math.min(10, Math.max(1, toInt(scene.PV)));
+      const cur = calc(pv);
+      const byLevel = PV_LIST.map((_, i) => ({ level: i + 1, name: TRAFFIC_NAMES[i] || "", pvMax: calc(i + 1).pvMax, customers: calc(i + 1).customers }));
+      const { pvMax, share, hours, rush, customers } = cur;
+      const f1 = (x) => (Math.round(x * 10) / 10).toString();
+      const tip = [
+        "客流等级 " + pv + (TRAFFIC_NAMES[pv - 1] ? "「" + TRAFFIC_NAMES[pv - 1] + "」" : "") + "（每小时每 1% 客流来 " + (Math.round(share * 1000) / 1000) + " 位客人）",
+        "营业 " + OPEN_TIME + ":00–" + CLOSE_TIME + ":00，每小时客流 %：" + hours.map((x) => x.traffic).join(" / "),
+        "高峰时段 " + peak + ":00 客流为 100%",
+        rush ? "「每日随机高峰期」词条：随机一小时客流变 100%，期望多 " + f1(rush) + " 位" : "",
+        "",
+        "不同客流等级的预计客人数（同样的营业时段和高峰）：",
+        byLevel.map((x) => (x.level === pv ? "▶ " : "　") + "等级 " + x.level + (x.name ? " " + x.name : "") + "：≈ " + Math.round(x.customers) + " 位" + (x.level === pv ? "（本关）" : "")).join("\n"),
+        "",
+        "公式：每小时客人数 = 客流% × PV_Max × 38%，PV_Max = " + pvMax,
+        "（38% = (天数 7 + 31) / 100）",
+        "玩家人数：地铁（特殊关卡）的客流不看人数，1~4 人客人数相同；只有普通关卡才按人数 ×1 / 1.5 / 2 / 2.5",
+        "不含：卡牌（开店 / 闭店客流）、代价（冷清）、客人等太久走掉；「顾客增加」词条在地铁里也不改变客流",
+      ].filter((x, i, arr) => x !== "" || (i > 0 && arr[i - 1] !== "")).join("\n");
+      return { pv, name: TRAFFIC_NAMES[pv - 1] || "", pvMax, share, hours, rush, customers, byLevel, tip };
     }
 
     function seedOf(y, m, d) {
@@ -303,6 +391,7 @@
         })),
         event: { key: event, name: ev.name, info: ev.info },
         peak,
+        traffic: trafficOf(scene, peak, devils),
         deviceCards: deviceCards.map(cardInfo),
         table: cardInfo("新增桌台"),
         randomCards: draws,
@@ -395,7 +484,8 @@
 
     const cardView = (e) => {
       const c = cardByKey.get(e.key) || {};
-      return { key: e.key, name: c.name || e.key, info: c.info || "", icon: c.icon || "", rank: c.Rank || "", weight: e.weight, upgrade: c.UnlockType === "升级" ? c.UnlockValue : "" };
+      const i = infoOf(e.key);
+      return { key: e.key, name: c.name || e.key, info: i.info, byPlayers: i.byPlayers, icon: c.icon || "", rank: c.Rank || "", weight: e.weight, upgrade: c.UnlockType === "升级" ? c.UnlockValue : "" };
     };
 
     /*
@@ -469,7 +559,7 @@
       return { scene, menu: [...levelMenu.values()].map(withRank), extras: [...extraMenu.values()].map(withRank) };
     }
 
-    return { levelPool, predict, seedOf, simulate, applyPick, rewardPool, drawThree, cardByKey };
+    return { setPlayers, infoOf, levelPool, predict, seedOf, simulate, applyPick, rewardPool, drawThree, cardByKey };
   }
 
   const api = { PCG32, createPredictor, GIFT_ROUNDS };

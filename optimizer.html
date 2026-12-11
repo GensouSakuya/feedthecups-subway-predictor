@@ -103,6 +103,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
 #tip .tt { font-weight: 700; margin-bottom: 4px; }
 #tip .tb { opacity: .9; font-size: 13px; white-space: pre-line; }
 [data-tip-body] { cursor: help; }
+.badge.pl { white-space: nowrap; font-size: 11px; padding: 1px 7px; border-radius: 6px; font-weight: 600; background: rgba(255,159,107,.16); color: var(--new); }
 </style>
 </head>
 <body>
@@ -275,6 +276,8 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
         '<div class="stat"><div class="k">起始资金（重抽预算）</div><div class="v">' + fmtN(p.scene.funds) + "</div></div>" +
         '<div class="stat"><div class="k">重抽单价</div><div class="v"' + tipAttr("重抽费用", "第 1 次 " + fmtN(cost(1)) + "\n第 2 次 " + fmtN(cost(2)) + "\n第 3 次 " + fmtN(cost(3)) + "\n每轮清零，累计不超过起始资金") + ">" + fmtN(cost(1)) + " 起</div></div>" +
         '<div class="stat"><div class="k">满额营业额（' + players + ' 人通关）</div><div class="v"' + tipAttr("满额所需营业额（" + players + " 人通关）", rewardTip(p.reward)) + ">" + fmtN(target) + "</div></div>" +
+        '<div class="stat"><div class="k">默认客流</div><div class="v"' + tipAttr("客流估算", p.traffic.tip) + ">等级 " + p.traffic.pv + (p.traffic.name ? " · " + p.traffic.name : "") + "</div></div>" +
+        '<div class="stat"><div class="k">预计客人数</div><div class="v"' + tipAttr("客流估算", p.traffic.tip) + ">≈ " + fmtN(Math.round(p.traffic.customers)) + "</div></div>" +
         '<div class="stat"><div class="k">开局卡组到满额</div><div class="v">' + (start.impossible ? "无法达成" : start.reached ? fmtN(start.cups) + " 杯" : "3000 杯内达不到") + "</div></div>" +
       "</div>" +
       '<div class="sub">难度词条</div><div class="chips">' +
@@ -297,7 +300,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
       const list = groups.get(r).map((c) => {
         const meta = [c.base ? "升级自 " + c.base : c.type === "条件" ? "条件卡" : "", c.special ? "副类 " + CATS[+c.special] : ""].filter(Boolean).join(" · ");
         return '<label class="cc' + (selected.has(c.key) ? " on" : "") + '"' + tipAttr(c.name, c.info) + '><input type="checkbox" data-k="' + esc(c.key) + '"' +
-          (selected.has(c.key) ? " checked" : "") + '><span class="cw">' + ci(c) + '<span><span class="n">' + esc(c.name) + "</span>" + (meta ? '<br><span class="m">' + esc(meta) + "</span>" : "") + "</span></span></label>";
+          (selected.has(c.key) ? " checked" : "") + '><span class="cw">' + ci(c) + '<span><span class="n">' + esc(c.name) + "</span>" + (meta ? '<br><span class="m">' + esc(meta) + "</span>" : "") + (c.byPlayers ? '<br><span class="badge pl" title="数值随玩家人数变化，说明里列出了 1 / 2 / 3 / 4 人各自的数值">受人数影响</span>' : "") + "</span></span></label>";
       }).join("");
       return '<div class="cat"><h3>' + (r ? CATS[r] + "（" + r + "）" : "其他") + " · " + groups.get(r).length + "</h3><div class=\"cgrid\">" + list + "</div></div>";
     }).join("");
@@ -407,13 +410,12 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
 
   $("players").addEventListener("change", (e) => {
     players = +e.target.value;
-    $("out").innerHTML = "";
-    $("msg").textContent = "";
+    P.setPlayers(players); // 卡牌说明按人数换算，重新取一遍
+    select(current, Array.from(selected), true);
     writeHash();
-    renderInfo();
   });
   const init = parseHash(location.hash);
-  if (init) { players = init.players; $("players").value = String(players); select(init.dt, init.req, true); }
+  if (init) { players = init.players; P.setPlayers(players); $("players").value = String(players); select(init.dt, init.req, true); }
   else select(parse(fmt(new Date())), [], true);
 })();
 </script>

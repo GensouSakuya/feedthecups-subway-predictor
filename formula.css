@@ -55,3 +55,4 @@
 .ing.mix { background: rgba(255,159,107,.12); border: 1px solid rgba(255,159,107,.35); display: inline-flex; flex-wrap: wrap; gap: 4px 6px; align-items: baseline; }
 .ing.mix .mn { color: var(--new); font-weight: 700; margin: 0; }
 .ing.mix .pt { color: var(--text); }
+.badge.pl { background: rgba(255,159,107,.16); color: var(--new); }

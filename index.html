@@ -271,7 +271,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 <script src="formulaview.js"></script>
 <script>
 (function () {
-  const { predict, seedOf, simulate, applyPick } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
+  const { predict, seedOf, simulate, applyPick, setPlayers } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
   const { simulateIncome } = SubwayIncome.createIncome(window.SUBWAY_DATA);
   const V = SubwayView.create(() => curDevils);
   const { ICONS, formulaCard, barGuide } = V;
@@ -342,6 +342,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
   let current = null;
   let steps = []; // 选卡过程：0/1/2 = 选第几张，"r" = 重抽
   let players = 1; // 人数（1~4）：决定卡牌数值倍率和满额目标
+  const applyPlayers = () => { setPlayers(players); cache.clear(); }; // 卡牌说明按人数换算，缓存里的预测结果要重算
   const hashOf = () => fmt(current) + (steps.length ? "&p=" + steps.join("") : "") + (players > 1 ? "&n=" + players : "");
 
   function writeHash() {
@@ -487,7 +488,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       const hasBest = res.some((r) => score(r) !== score(res[0]));
       body = '<div class="picks">' + st.cands.map((c, i) =>
         '<button class="pick' + (hasBest && i === bestIdx ? " best" : "") + '" data-i="' + i + '"><div class="pn">' + ci(c.icon, c.name) + esc(c.name) + " " + rk(c) +
-          ' <span class="badge">权重 ' + c.weight + "</span>" + (c.upgrade ? ' <span class="badge up">升级 ' + esc(c.upgrade) + "</span>" : "") +
+          ' <span class="badge">权重 ' + c.weight + "</span>" + (c.byPlayers ? ' <span class="badge pl" title="数值随玩家人数变化，说明里列出了 1 / 2 / 3 / 4 人各自的数值">受人数影响</span>' : "") + (c.upgrade ? ' <span class="badge up">升级 ' + esc(c.upgrade) + "</span>" : "") +
         '</div><div class="pi">' + esc(c.info) + "</div>" +
         pickCalc(cur, res[i]) +
         (c.next ? '<div class="pnext">选它后下一轮：' + (c.next.length ? c.next.map((n) => "<b>" + esc(n.name) + "</b>").join("、") : "无") + "</div>" : "") +
@@ -518,7 +519,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     $("simPanel").querySelectorAll(".pick").forEach((el) => el.addEventListener("click", () => { steps.push(+el.dataset.i); writeHash(); renderSim(); }));
     const on = (id, fn) => { const el = $(id); if (el) el.addEventListener("click", fn); };
     on("simReroll", () => { steps.push("r"); writeHash(); renderSim(); });
-    $("simPlayers").addEventListener("change", (e) => { players = +e.target.value; writeHash(); render(); });
+    $("simPlayers").addEventListener("change", (e) => { players = +e.target.value; applyPlayers(); writeHash(); render(); });
     on("simUndo", () => { steps.pop(); writeHash(); renderSim(); });
     on("simReset", () => { steps = []; writeHash(); renderSim(); });
     const flash = (id, label) => () => {
@@ -560,7 +561,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 
   function cardGrid(list) {
     return '<div class="cards-grid">' + list.map((c) =>
-      '<div class="cg"><div class="n">' + ci(c.icon, c.name) + esc(c.name) + (c.badge ? ' <span class="badge ' + c.badgeClass + '">' + c.badge + "</span>" : "") +
+      '<div class="cg"><div class="n">' + ci(c.icon, c.name) + esc(c.name) + (c.badge ? ' <span class="badge ' + c.badgeClass + '">' + c.badge + "</span>" : "") + (c.byPlayers ? ' <span class="badge pl" title="数值随玩家人数变化，说明里列出了 1 / 2 / 3 / 4 人各自的数值">受人数影响</span>' : "") +
       '</div><div class="i">' + esc(c.info) + "</div></div>").join("") + "</div>";
   }
 
@@ -603,6 +604,8 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
             '<div class="stat"><div class="k">营业</div><div class="v">11:00–20:00</div></div>' +
             '<div class="stat"><div class="k">菜单数量</div><div class="v">' + p.menu.length + "</div></div>" +
             '<div class="stat"' + tipAttr("绿钞票上限（通关）", rewardTip(p.reward)) + '><div class="k">绿钞票上限</div><div class="v">' + fmtN(p.reward.clear.cap) + "</div></div>" +
+            '<div class="stat"' + tipAttr("客流估算", p.traffic.tip) + '><div class="k">默认客流</div><div class="v">等级 ' + p.traffic.pv + (p.traffic.name ? " · " + p.traffic.name : "") + "</div></div>" +
+            '<div class="stat"' + tipAttr("客流估算", p.traffic.tip) + '><div class="k">预计客人数</div><div class="v">≈ ' + fmtN(Math.round(p.traffic.customers)) + "</div></div>" +
             '<div class="stat"' + tipAttr(rewardTitle(), rewardTip(p.reward)) + '><div class="k">满额营业额（' + players + ' 人）</div><div class="v">' + fmtN(p.reward.clear.rows[players - 1].need) + "</div></div>" +
           "</div></div>" +
         '<div class="panel event-box"><div class="label" style="color:var(--muted);font-size:13px">今日事件</div>' +
@@ -709,7 +712,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
   $("range").addEventListener("change", search);
 
   const fromHash = parseHash(location.hash);
-  if (fromHash) { players = fromHash.players; select(fromHash.dt, fromHash.steps, true); }
+  if (fromHash) { players = fromHash.players; applyPlayers(); select(fromHash.dt, fromHash.steps, true); }
   else {
     const n = new Date();
     select(new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())), [], true);
