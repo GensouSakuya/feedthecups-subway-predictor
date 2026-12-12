@@ -76,6 +76,7 @@ input[type=date] { color-scheme: dark; }
 .hero-main::after {
   content: "🚇"; position: absolute; right: 18px; bottom: -14px; font-size: 96px; opacity: .10;
 }
+.mapimg { width: 100%; height: auto; display: block; border-radius: 10px; background: #0f1420; }
 .hero-main .label { color: var(--muted); font-size: 13px; }
 .hero-main .level { font-size: 38px; font-weight: 700; margin: 2px 0 10px; }
 .hero-main .level small { font-size: 15px; font-weight: 500; color: var(--accent); margin-left: 10px; }
@@ -612,6 +613,9 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
           '<div class="name">' + esc(p.event.name) + '</div><div class="info">' + esc(p.event.info) + "</div></div>" +
       "</div>" +
       '<div class="grid">' +
+        (p.variant ? '<div class="panel c12 mappanel"><h2>关卡地图<small>' + esc(p.level) + " · 外观 " + p.variant + ' · 点击图片在新窗口打开</small></h2>' +
+          '<a href="assets/maps/' + encodeURIComponent(p.level + "_" + p.variant) + '.svg" target="_blank" rel="noopener"><img class="mapimg" alt="' + esc(p.level) + " 外观 " + p.variant + ' 地图" src="assets/maps/' + encodeURIComponent(p.level + "_" + p.variant) + '.svg" onerror="this.closest(\'.mappanel\').style.display=\'none\'"></a>' +
+          '<div class="sub" style="margin-top:8px">设备摆放按游戏场景文件还原，图形为自绘示意；设备名为游戏叫法（部分为暂定）。外观由当天种子决定。</div></div>' : "") +
         '<div class="panel c5"><h2>难度词条<small>' + p.devils.length + " 条</small></h2>" + devils +
           (p.devils.length >= 2 ? '<div class="sub" style="margin-top:12px">词条 ≥ 2 条：不可保存进度</div>' : "") + "</div>" +
         '<div class="panel c7"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
