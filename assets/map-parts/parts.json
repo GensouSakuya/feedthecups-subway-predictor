@@ -1,0 +1,450 @@
+{
+ "tableOfTex": {
+  "0": "steel",
+  "6": "steel",
+  "1": "wood",
+  "2": "marble",
+  "3": "black",
+  "4": "stone",
+  "5": "crate",
+  "7": "counter",
+  "8": "darksteel"
+ },
+ "palettes": {
+  "steel": {
+   "name": "不锈钢",
+   "top": "#cfd5df",
+   "front": "#7d8596",
+   "shadow": "#4a5163",
+   "stroke": "#5f6779"
+  },
+  "wood": {
+   "name": "木头",
+   "top": "#d4a257",
+   "front": "#8d6a33",
+   "shadow": "#5e4320",
+   "stroke": "#7a5a28"
+  },
+  "marble": {
+   "name": "大理石",
+   "top": "#f1efe8",
+   "front": "#b9b5a8",
+   "shadow": "#7d7a6e",
+   "stroke": "#8f8b7d"
+  },
+  "black": {
+   "name": "黑黄",
+   "top": "#44444c",
+   "front": "#26262b",
+   "shadow": "#17171a",
+   "stroke": "#f2b84b"
+  },
+  "stone": {
+   "name": "石头",
+   "top": "#a79b82",
+   "front": "#7a6f58",
+   "shadow": "#4f4838",
+   "stroke": "#5f563f"
+  },
+  "crate": {
+   "name": "木箱",
+   "top": "#c7954f",
+   "front": "#8d6334",
+   "shadow": "#5e3f1f",
+   "stroke": "#6e4a24"
+  },
+  "counter": {
+   "name": "服务台",
+   "top": "#b9c1d1",
+   "front": "#3d4f78",
+   "shadow": "#2f3d5c",
+   "stroke": "#4fd1c5"
+  },
+  "darksteel": {
+   "name": "深色钢",
+   "top": "#8f98a9",
+   "front": "#5d6578",
+   "shadow": "#3b4254",
+   "stroke": "#2f3544"
+  }
+ },
+ "devices": {
+  "Shelf": {
+   "file": "o_shelf.svg",
+   "name": "货架",
+   "kind": "free",
+   "nameSource": "game"
+  },
+  "Shelf_M_Freezer": {
+   "file": "o_shelffreezer.svg",
+   "name": "冰柜",
+   "kind": "free",
+   "nameSource": "game"
+  },
+  "FreezerBox": {
+   "file": "o_box.svg",
+   "name": "小料柜",
+   "kind": "free",
+   "nameSource": "game"
+  },
+  "Trashbin": {
+   "file": "o_trash.svg",
+   "name": "垃圾桶",
+   "kind": "free",
+   "nameSource": "game"
+  },
+  "Shelf_M_Steel": {
+   "file": "o_shelf_steel.svg",
+   "name": "货架",
+   "kind": "free",
+   "nameSource": "game"
+  },
+  "Shelf_Frozen": {
+   "file": "o_shelf_frozen.svg",
+   "name": "冷冻柜",
+   "kind": "free",
+   "nameSource": "game"
+  },
+  "Shelf_S_Plastic": {
+   "file": "o_shelf_plastic.svg",
+   "name": "塑料货架",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "DeviceMopPool": {
+   "file": "o_mop_pool.svg",
+   "name": "拖把池",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "CleanMachine": {
+   "file": "o_clean_machine.svg",
+   "name": "清洁机",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "FreezerBox_Big": {
+   "file": "o_box_big.svg",
+   "name": "大小料柜",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "IceCreamMachine": {
+   "file": "o_icecream_machine.svg",
+   "name": "冰淇淋机",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "Shelf_Beer": {
+   "file": "o_shelf_beer.svg",
+   "name": "啤酒架",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "Shelf_Wine": {
+   "file": "o_shelf_wine.svg",
+   "name": "红酒架",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "SnowShovel": {
+   "file": "o_snow_shovel.svg",
+   "name": "雪铲",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "BeerMachine": {
+   "file": "o_beer_machine.svg",
+   "name": "啤酒机",
+   "kind": "free",
+   "nameSource": "guess"
+  },
+  "OrderTab": {
+   "file": "m_order.svg",
+   "name": "点单台",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "SugarMachine": {
+   "file": "m_sugar.svg",
+   "name": "果糖机",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "WaterTank_S_Steel": {
+   "file": "m_tank.svg",
+   "name": "水缸",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "IceMachine": {
+   "file": "m_ice.svg",
+   "name": "制冰机",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "CupHolder_L": {
+   "file": "m_cup.svg",
+   "name": "取杯器",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "WorkBoard": {
+   "file": "m_board.svg",
+   "name": "菜板",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "FreezerOnTable": {
+   "file": "m_freezer.svg",
+   "name": "桌面冰柜",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "WaterPort": {
+   "file": "m_water.svg",
+   "name": "量杯",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "JuiceMachine": {
+   "file": "m_juice.svg",
+   "name": "榨汁机",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "FruitCore": {
+   "file": "m_fruit.svg",
+   "name": "水果盘",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "HotWaterMachine": {
+   "file": "m_hotwater.svg",
+   "name": "热水机",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "BigPot": {
+   "file": "m_bigpot.svg",
+   "name": "大锅",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "InductionCooker": {
+   "file": "m_induction.svg",
+   "name": "电磁炉",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "TicketMachine": {
+   "file": "m_ticket.svg",
+   "name": "取号机",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "TeaPort": {
+   "file": "m_teapot.svg",
+   "name": "茶壶",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "GasBox": {
+   "file": "m_gasbox.svg",
+   "name": "气瓶箱",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "GasBottle": {
+   "file": "m_gasbottle.svg",
+   "name": "气瓶",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "Gramscale": {
+   "file": "m_gramscale.svg",
+   "name": "电子秤",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "CoffeeMachine": {
+   "file": "m_coffee.svg",
+   "name": "咖啡机",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "TeaBarrelShelf": {
+   "file": "m_teabarrel.svg",
+   "name": "茶桶架",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "PopWaterMachine": {
+   "file": "m_popwater.svg",
+   "name": "苏打水机",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "Shelf_Plate": {
+   "file": "m_plateshelf.svg",
+   "name": "盘架",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "BeerCup": {
+   "file": "m_beercup.svg",
+   "name": "啤酒杯",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "PopMachine": {
+   "file": "m_popmachine.svg",
+   "name": "软饮调和机",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "ChopMachine": {
+   "file": "m_chop.svg",
+   "name": "切块机",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "SmashTable": {
+   "file": "m_smash.svg",
+   "name": "暴打台",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "MilkPot": {
+   "file": "m_milkpot.svg",
+   "name": "奶锅",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "BreakMachine": {
+   "file": "m_break.svg",
+   "name": "破壁机",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "CreamMachine": {
+   "file": "m_cream.svg",
+   "name": "奶油机",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "IceBox": {
+   "file": "m_icebox.svg",
+   "name": "冰盒",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "BobaMachine": {
+   "file": "m_boba.svg",
+   "name": "珍珠锅",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "SodaPack": {
+   "file": "m_sodapack.svg",
+   "name": "封盖机",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "MixerMachine": {
+   "file": "m_mixer.svg",
+   "name": "调和机",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "EggRollPot": {
+   "file": "m_eggrollpot.svg",
+   "name": "蛋卷锅",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "EggRollMachine": {
+   "file": "m_eggroll.svg",
+   "name": "蛋卷机",
+   "kind": "machine",
+   "nameSource": "guess"
+  },
+  "ShakeCup_L": {
+   "file": "m_shakecup.svg",
+   "name": "雪克杯",
+   "kind": "machine",
+   "nameSource": "game"
+  },
+  "SkinMachine": {
+   "file": "m_skin.svg",
+   "name": "去皮机",
+   "kind": "machine",
+   "nameSource": "guess"
+  }
+ },
+ "deco": [
+  {
+   "match": "^(Tree|CoconutTree|Cactus|FlowerTree)",
+   "file": "d_tree.svg"
+  },
+  {
+   "match": "^Bush",
+   "file": "d_bush.svg"
+  },
+  {
+   "match": "^FlowerPot",
+   "file": "d_flowerpot.svg"
+  },
+  {
+   "match": "^(Lamp|gym_light)",
+   "file": "d_lamp.svg"
+  },
+  {
+   "match": "^BusStation",
+   "file": "d_busstation.svg"
+  },
+  {
+   "match": "^Fountain",
+   "file": "d_fountain.svg"
+  },
+  {
+   "match": "^Roadsign",
+   "file": "d_roadsign.svg"
+  },
+  {
+   "match": "^OutdoorChair",
+   "file": "d_chair.svg"
+  },
+  {
+   "match": "^FoodCar",
+   "file": "d_foodcar.svg"
+  },
+  {
+   "match": "^Umbrella",
+   "file": "d_umbrella.svg"
+  },
+  {
+   "match": "^(ActFence|FlowerFence|WebFence|Fence)",
+   "file": "d_fence.svg"
+  },
+  {
+   "match": "^ElecBox",
+   "file": "d_elecbox.svg"
+  },
+  {
+   "match": "^Phone",
+   "file": "d_phone.svg"
+  },
+  {
+   "match": "^Trashbin_(Normal|Outdoor)",
+   "file": "d_trashbin_street.svg"
+  }
+ ],
+ "service": {
+  "Order": "点单台",
+  "PickUp": "出餐台",
+  "PickUp2": "出餐台",
+  "CupHolder": "取杯器"
+ },
+ "_说明": "每个素材是 assets/map-parts 下的单个 SVG（原点=设备中心，台面机器画在所在格内）。改素材后运行 build_map.py --all 重新生成地图。nameSource=game 表示名称取自游戏文本，guess 表示是我的暂定叫法。"
+}
