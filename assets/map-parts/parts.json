@@ -95,7 +95,7 @@
   },
   "Shelf_M_Steel": {
    "file": "o_shelf_steel.svg",
-   "name": "货架",
+   "name": "铁网货架",
    "kind": "free",
    "nameSource": "game"
   },
@@ -106,10 +106,10 @@
    "nameSource": "game"
   },
   "Shelf_S_Plastic": {
-   "file": "o_shelf_plastic.svg",
-   "name": "塑料货架",
+   "file": "o_cup_shelf.svg",
+   "name": "杯架",
    "kind": "free",
-   "nameSource": "guess"
+   "nameSource": "user"
   },
   "DeviceMopPool": {
    "file": "o_mop_pool.svg",
@@ -119,7 +119,7 @@
   },
   "CleanMachine": {
    "file": "o_clean_machine.svg",
-   "name": "清洁机",
+   "name": "洗碗机",
    "kind": "free",
    "nameSource": "guess"
   },
@@ -143,7 +143,7 @@
   },
   "Shelf_Wine": {
    "file": "o_shelf_wine.svg",
-   "name": "红酒架",
+   "name": "红酒柜",
    "kind": "free",
    "nameSource": "guess"
   },
