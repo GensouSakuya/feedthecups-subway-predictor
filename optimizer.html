@@ -57,6 +57,14 @@ input[type=date] { color-scheme: dark; }
 .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px; }
 .cc { display: flex; gap: 8px; align-items: flex-start; background: var(--card2); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; cursor: pointer; user-select: none; }
 .cc:hover { border-color: var(--accent2); }
+.cc { position: relative; padding-right: 34px; }
+.cc .xb { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; padding: 0; line-height: 1; font-size: 13px; border-radius: 6px; background: transparent; border: 1px solid transparent; color: var(--muted); cursor: pointer; opacity: .55; }
+.cc:hover .xb, .cc.ex .xb { opacity: 1; }
+.cc .xb:hover { border-color: #f87171; color: #f87171; }
+.cc.ex { border-style: dashed; border-color: #f87171; background: rgba(248,113,113,.08); }
+.cc.ex .cw { opacity: .45; }
+.cc.ex .n { text-decoration: line-through; }
+.cc.ex .xb { color: #f87171; border-color: #f87171; }
 .cc.on { border-color: var(--accent); background: rgba(79,209,197,.12); }
 .cc input { margin-top: 4px; padding: 0; accent-color: #4fd1c5; }
 .cc .n { font-weight: 600; font-size: 13.5px; }
@@ -126,10 +134,11 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   <div class="panel" id="info"></div>
 
   <div class="panel">
-    <h2>必备卡<small id="selCount"></small></h2>
+    <h2>必备卡 / 排除卡<small id="selCount"></small></h2>
     <div class="pool-tools">
       <input type="text" id="filter" placeholder="按名字 / 效果筛选卡">
       <button id="clear">清空勾选</button>
+      <button id="clearEx" title="取消所有排除">清空排除</button>
     </div>
     <div id="pool"></div>
   </div>
@@ -168,6 +177,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   <div class="foot">
     <div><b>评估</b>：卡组好坏用金额计算器（<code>income.js</code>）算「到满额需要多少杯」，目标是所选人数通关的满额营业额，卡牌数值按人数换算（1 / 2 / 3 / 4 人 = ×2 / 1.5 / 1.2 / 1）。它没有计入的卡（见方案下的「未计入」）会被当成没有收益。</div>
     <div><b>搜索</b>：按轮次的束搜索，是启发式，不保证全局最优；搜索强度越高越接近最优，不同强度的结果可能不同；实测强度低时可能差很多（同一天 100 档要 29 杯，600 档就到 17 杯），到 1500 左右基本稳定，再往上只有零星改进。用时随日期和卡池浮动，括号里是大致范围。方案之间至少差 2 张卡。</div>
+    <div><b>排除卡</b>：点卡片右上角的 ✕ 排除，搜索时即使它出现在候选里也不会选它（升级卡要先有基础卡，排除基础卡等于连带排除它的 + 版）；排除的卡不能同时是必备卡。</div>
     <div><b>必备卡</b>：勾选升级卡（带 +）会自动要求先拿到基础卡；勾基础卡时，之后升级成 + 版也算满足。</div>
     <div><b>重抽</b>：每轮第 k 次重抽花 <code>int(k × 0.03 × (起始资金 + 1000))</code>，累计不超过起始资金，与预测页一致。</div>
     <div><b>需要核对</b>：和预测页一样，没有在游戏里对照验证；点方案里的「在预测页打开」可逐轮核对。</div>
@@ -229,32 +239,38 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   let pred = null;
   let cards = [];
   let selected = new Set();
+  let excluded = new Set(); // 排除：搜索时不会选这些卡
   let players = 1; // 人数（1~4）
   let running = false;
   let cancel = false;
 
   function writeHash() {
     const req = Array.from(selected).map(encodeURIComponent).join(",");
-    history.replaceState(null, "", "#" + fmt(current) + (req ? "&req=" + req : "") + (players > 1 ? "&n=" + players : ""));
+    const ex = Array.from(excluded).map(encodeURIComponent).join(",");
+    history.replaceState(null, "", "#" + fmt(current) + (req ? "&req=" + req : "") + (ex ? "&ex=" + ex : "") + (players > 1 ? "&n=" + players : ""));
   }
   function parseHash(h) {
-    const m = /^#?(\d{4}-\d{2}-\d{2})((?:&(?:req=[^&]*|n=[1-4]))*)$/.exec(h);
+    const m = /^#?(\d{4}-\d{2}-\d{2})((?:&(?:req=[^&]*|ex=[^&]*|n=[1-4]))*)$/.exec(h);
     if (!m) return null;
     const dt = parse(m[1]);
     if (!dt) return null;
     let req = [];
     const r = /&req=([^&]*)/.exec(m[2]);
     try { req = r && r[1] ? r[1].split(",").map(decodeURIComponent).filter(Boolean) : []; } catch (e) { /* 忽略坏链接 */ }
+    let ex = [];
+    const x = /&ex=([^&]*)/.exec(m[2]);
+    try { ex = x && x[1] ? x[1].split(",").map(decodeURIComponent).filter(Boolean) : []; } catch (e) { /* 忽略坏链接 */ }
     const n = /&n=([1-4])/.exec(m[2]);
-    return { dt, req, players: n ? +n[1] : 1 };
+    return { dt, req, ex, players: n ? +n[1] : 1 };
   }
 
-  function select(dt, req, silent) {
+  function select(dt, req, silent, ex) {
     current = dt;
     $("date").value = fmt(dt);
     pred = P.predict(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
     cards = O.eligibleCards(pred);
-    selected = new Set((req || []).filter((k) => cards.some((c) => c.key === k)));
+    excluded = new Set((ex || []).filter((k) => cards.some((c) => c.key === k)));
+    selected = new Set((req || []).filter((k) => cards.some((c) => c.key === k) && !excluded.has(k)));
     $("out").innerHTML = "";
     $("msg").textContent = "";
     if (!silent) writeHash();
@@ -299,30 +315,55 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
     const html = Array.from(groups.keys()).sort((a, b) => a - b).map((r) => {
       const list = groups.get(r).map((c) => {
         const meta = [c.base ? "升级自 " + c.base : c.type === "条件" ? "条件卡" : "", c.special ? "副类 " + CATS[+c.special] : ""].filter(Boolean).join(" · ");
-        return '<label class="cc' + (selected.has(c.key) ? " on" : "") + '"' + tipAttr(c.name, c.info) + '><input type="checkbox" data-k="' + esc(c.key) + '"' +
-          (selected.has(c.key) ? " checked" : "") + '><span class="cw">' + ci(c) + '<span><span class="n">' + esc(c.name) + "</span>" + (meta ? '<br><span class="m">' + esc(meta) + "</span>" : "") + (c.byPlayers ? '<br><span class="badge pl" title="数值随玩家人数变化，说明里列出了 1 / 2 / 3 / 4 人各自的数值">受人数影响</span>' : "") + "</span></span></label>";
+        const ex = excluded.has(c.key);
+        return '<label class="cc' + (selected.has(c.key) ? " on" : "") + (ex ? " ex" : "") + '"' + tipAttr(c.name, c.info) + '><input type="checkbox" data-k="' + esc(c.key) + '"' +
+          (selected.has(c.key) ? " checked" : "") + (ex ? " disabled" : "") + '><span class="cw">' + ci(c) + '<span><span class="n">' + esc(c.name) + "</span>" + (meta ? '<br><span class="m">' + esc(meta) + "</span>" : "") + (c.byPlayers ? '<br><span class="badge pl" title="数值随玩家人数变化，说明里列出了 1 / 2 / 3 / 4 人各自的数值">受人数影响</span>' : "") + '</span></span><button type="button" class="xb" data-ex="' + esc(c.key) + '" title="' + (ex ? "取消排除" : "排除该卡：搜索时不会选它") + '">' + (ex ? "↺" : "✕") + "</button></label>";
       }).join("");
       return '<div class="cat"><h3>' + (r ? CATS[r] + "（" + r + "）" : "其他") + " · " + groups.get(r).length + "</h3><div class=\"cgrid\">" + list + "</div></div>";
     }).join("");
     $("pool").innerHTML = html || '<div class="empty">没有匹配的卡</div>';
-    $("selCount").textContent = "已勾选 " + selected.size + " 张 / 共 " + cards.length + " 张可能出现的卡";
+    countText();
   }
 
+  function countText() {
+    $("selCount").textContent = "已勾选 " + selected.size + " 张 · 已排除 " + excluded.size + " 张 / 共 " + cards.length + " 张可能出现的卡";
+  }
+  // 排除 / 取消排除：被排除的卡同时不能是必备卡
+  $("pool").addEventListener("click", (e) => {
+    const b = e.target.closest && e.target.closest(".xb");
+    if (!b) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const k = b.dataset.ex;
+    const on = !excluded.has(k);
+    if (on) { excluded.add(k); selected.delete(k); } else excluded.delete(k);
+    const lab = b.closest(".cc");
+    const cb = lab.querySelector("input");
+    lab.classList.toggle("ex", on);
+    lab.classList.toggle("on", false);
+    cb.checked = false;
+    cb.disabled = on;
+    b.textContent = on ? "↺" : "✕";
+    b.title = on ? "取消排除" : "排除该卡：搜索时不会选它";
+    countText();
+    writeHash();
+  });
   $("pool").addEventListener("change", (e) => {
     const k = e.target.dataset && e.target.dataset.k;
     if (!k) return;
     if (e.target.checked) selected.add(k); else selected.delete(k);
     e.target.closest(".cc").classList.toggle("on", e.target.checked);
-    $("selCount").textContent = "已勾选 " + selected.size + " 张 / 共 " + cards.length + " 张可能出现的卡";
+    countText();
     writeHash();
   });
   $("filter").addEventListener("input", renderPool);
   $("clear").addEventListener("click", () => { selected.clear(); renderPool(); writeHash(); });
+  $("clearEx").addEventListener("click", () => { excluded.clear(); renderPool(); writeHash(); });
   $("back").addEventListener("click", () => { location.href = "index.html#" + fmt(current) + (players > 1 ? "&n=" + players : ""); });
-  $("prev").addEventListener("click", () => select(addDays(current, -1), Array.from(selected)));
-  $("next").addEventListener("click", () => select(addDays(current, 1), Array.from(selected)));
-  $("today").addEventListener("click", () => select(parse(fmt(new Date())), Array.from(selected)));
-  $("date").addEventListener("change", (e) => { const d = parse(e.target.value); if (d) select(d, Array.from(selected)); });
+  $("prev").addEventListener("click", () => select(addDays(current, -1), Array.from(selected), false, Array.from(excluded)));
+  $("next").addEventListener("click", () => select(addDays(current, 1), Array.from(selected), false, Array.from(excluded)));
+  $("today").addEventListener("click", () => select(parse(fmt(new Date())), Array.from(selected), false, Array.from(excluded)));
+  $("date").addEventListener("change", (e) => { const d = parse(e.target.value); if (d) select(d, Array.from(selected), false, Array.from(excluded)); });
 
   function planHtml(pl, i, fallback) {
     const reqSet = new Set(pl.required.map((r) => r.key));
@@ -386,6 +427,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
     try {
       res = await O.search(pred, Array.from(selected), {
         players,
+        exclude: Array.from(excluded),
         width: +$("width").value,
         onProgress: (done, total) => { bar.style.width = (done / total * 100) + "%"; $("msg").textContent = "搜索中… 第 " + Math.min(done + 1, total) + " / " + total + " 轮"; },
         shouldCancel: () => cancel,
@@ -411,11 +453,11 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   $("players").addEventListener("change", (e) => {
     players = +e.target.value;
     P.setPlayers(players); // 卡牌说明按人数换算，重新取一遍
-    select(current, Array.from(selected), true);
+    select(current, Array.from(selected), true, Array.from(excluded));
     writeHash();
   });
   const init = parseHash(location.hash);
-  if (init) { players = init.players; P.setPlayers(players); $("players").value = String(players); select(init.dt, init.req, true); }
+  if (init) { players = init.players; P.setPlayers(players); $("players").value = String(players); select(init.dt, init.req, true, init.ex); }
   else select(parse(fmt(new Date())), [], true);
 })();
 </script>

@@ -113,7 +113,7 @@
 
     /*
      * pred：predict() 的结果。required：必备卡的 key 数组。
-     * opts：{ players（1~4）, width 总束宽, maxRerollsPerRound, target, onProgress(done, total), shouldCancel() }
+     * opts：{ players（1~4）, exclude 排除的卡 key 数组（搜索时不选）, width 总束宽, maxRerollsPerRound, target, onProgress(done, total), shouldCancel() }
      * 返回 { plans（最多 3 套，按杯数从少到多）, best 不满足必备卡时最接近的一套, stats }
      */
     async function search(pred, required, opts) {
@@ -125,13 +125,24 @@
       const budget = pred.scene.funds;
       const level = pred.level;
       const base = pred.finalCards.map((c) => c.key);
+      const exclude = new Set(opts.exclude || []);
       const req = Array.from(new Set(required));
+      // 排除的卡不能选；必备卡（含升级卡要先有的基础卡）里有被排除的就不可能满足
+      const chain = (k) => {
+        const c = cardByKey.get(k);
+        return c && c.UnlockType === "升级" ? [k].concat(chain(c.UnlockValue)) : [k];
+      };
+      for (const k of req) {
+        const hit = chain(k).find((x) => exclude.has(x));
+        if (hit) return { plans: [], best: null, stats: { evals: 0, reason: "必备卡「" + (cardByKey.get(k) || {}).name + "」需要「" + (cardByKey.get(hit) || {}).name + "」，但它被排除了" } };
+      }
       // 极限出杯日：快出和极限出杯互斥，没有「平行时间」的卡组收益模型直接判为做不到（income.js）。
       // 开局没有它，所以必须在 20 轮里拿到，自动加进必备卡（用户已勾选的不重复加）
       const PARALLEL = "平行时间";
       const autoReq = [];
       if (pred.devils.some((d) => d.key === "难度-极限出杯") && !satisfied(new Set(base), PARALLEL) && !req.some((k) => k === PARALLEL)) {
         if (!cardByKey.get(PARALLEL)) return { plans: [], best: null, stats: { evals: 0, reason: "今天要求极限出杯，但找不到「平行时间」这张卡" } };
+        if (exclude.has(PARALLEL)) return { plans: [], best: null, stats: { evals: 0, reason: "今天要求极限出杯，必须拿到「平行时间」，但它被排除了" } };
         req.push(PARALLEL);
         autoReq.push(PARALLEL);
       }
@@ -192,6 +203,7 @@
           for (let k = 0; ; k++) {
             for (let i = 0; i < cands.length; i++) {
               const key = cands[i].key;
+              if (exclude.has(key)) continue;
               const owned = applyPick(node.owned, key);
               const nr = round + 1;
               const set = new Set(owned);
