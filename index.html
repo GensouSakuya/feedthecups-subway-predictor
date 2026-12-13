@@ -76,7 +76,10 @@ input[type=date] { color-scheme: dark; }
 .hero-main::after {
   content: "🚇"; position: absolute; right: 18px; bottom: -14px; font-size: 96px; opacity: .10;
 }
-.mapimg { width: 100%; height: auto; display: block; border-radius: 10px; background: #0f1420; }
+.mapimg { width: 100%; border-radius: 10px; background: #0f1420; overflow: hidden; }
+.maptools { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-bottom: 8px; font-size: 13px; }
+.maptools .sub { margin-right: auto; }
+.maptools a { color: var(--accent2); }
 .hero-main .label { color: var(--muted); font-size: 13px; }
 .hero-main .level { font-size: 38px; font-weight: 700; margin: 2px 0 10px; }
 .hero-main .level small { font-size: 15px; font-weight: 500; color: var(--accent); margin-left: 10px; }
@@ -270,6 +273,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 <script src="icons.js"></script>
 <script src="bar.js"></script>
 <script src="formulaview.js"></script>
+<script src="mapedit.js"></script>
 <script>
 (function () {
   const { predict, seedOf, simulate, applyPick, setPlayers } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
@@ -613,9 +617,11 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
           '<div class="name">' + esc(p.event.name) + '</div><div class="info">' + esc(p.event.info) + "</div></div>" +
       "</div>" +
       '<div class="grid">' +
-        (p.variant ? '<div class="panel c12 mappanel"><h2>关卡地图<small>' + esc(p.level) + " · 外观 " + p.variant + ' · 点击图片在新窗口打开</small></h2>' +
-          '<a href="assets/maps/' + encodeURIComponent(p.level + "_" + p.variant) + '.svg" target="_blank" rel="noopener"><img class="mapimg" alt="' + esc(p.level) + " 外观 " + p.variant + ' 地图" src="assets/maps/' + encodeURIComponent(p.level + "_" + p.variant) + '.svg" onerror="this.closest(\'.mappanel\').style.display=\'none\'"></a>' +
-          '<div class="sub" style="margin-top:8px">设备摆放按游戏场景文件还原，图形为自绘示意；设备名为游戏叫法（部分为暂定）。外观由当天种子决定。</div></div>' : "") +
+        (p.variant ? '<div class="panel c12 mappanel"><h2>关卡地图<small>' + esc(p.level) + " · 外观 " + p.variant + ' · 拖动桌面上的器具可调整布局</small></h2>' +
+          '<div class="maptools"><span id="mapInfo" class="sub"></span><button id="mapReset" hidden>还原布局</button>' +
+          '<a href="assets/maps/' + encodeURIComponent(p.level + "_" + p.variant) + '.svg" target="_blank" rel="noopener">在新窗口打开原图</a></div>' +
+          '<div id="mapbox" class="mapimg"></div>' +
+          '<div class="sub" style="margin-top:8px">设备摆放按游戏场景文件还原，图形为自绘示意；设备名为游戏叫法（部分为暂定）。外观由当天种子决定。可拖动的是普通工作台上的器具和取杯器（点单台、水缸不能动）；只能放到普通工作台上，不能放到出餐台等固定台，也不能放到水缸所在的台子；放到有器具的格子上会互换（取杯器只能放空格或回到原位）。布局只是示意，不检查走位，保存在本机浏览器。</div></div>' : "") +
         '<div class="panel c5"><h2>难度词条<small>' + p.devils.length + " 条</small></h2>" + devils +
           (p.devils.length >= 2 ? '<div class="sub" style="margin-top:12px">词条 ≥ 2 条：不可保存进度</div>' : "") + "</div>" +
         '<div class="panel c7"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
@@ -633,8 +639,24 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
         "</div>" +
       "</div>";
 
+    mountMap(p);
     renderSim();
     renderStrip();
+  }
+
+  let mapCtl = null;
+  function mountMap(p) {
+    mapCtl = null;
+    const box = $("mapbox");
+    if (!box || !p.variant) return;
+    const name = p.level + "_" + p.variant;
+    const reset = $("mapReset");
+    const info = $("mapInfo");
+    SubwayMapEdit.mount(box, name, (n) => {
+      reset.hidden = !n;
+      info.textContent = n ? "已调整 " + n + " 个器具" : "";
+    }).then((c) => { mapCtl = c; }, () => { const pn = box.closest(".mappanel"); if (pn) pn.style.display = "none"; });
+    reset.addEventListener("click", () => { if (mapCtl) mapCtl.reset(); });
   }
 
   function renderStrip() {
