@@ -103,13 +103,15 @@
    "file": "o_shelf_frozen.svg",
    "name": "冷冻柜",
    "kind": "free",
-   "nameSource": "game"
+   "nameSource": "game",
+   "w": 2
   },
   "Shelf_S_Plastic": {
    "file": "o_cup_shelf.svg",
    "name": "杯架",
    "kind": "free",
-   "nameSource": "user"
+   "nameSource": "user",
+   "w": 2
   },
   "DeviceMopPool": {
    "file": "o_mop_pool.svg",
@@ -127,19 +129,22 @@
    "file": "o_box_big.svg",
    "name": "大小料柜",
    "kind": "free",
-   "nameSource": "guess"
+   "nameSource": "guess",
+   "w": 2
   },
   "IceCreamMachine": {
    "file": "o_icecream_machine.svg",
    "name": "冰淇淋机",
    "kind": "free",
-   "nameSource": "guess"
+   "nameSource": "guess",
+   "w": 2
   },
   "Shelf_Beer": {
    "file": "o_shelf_beer.svg",
    "name": "啤酒架",
    "kind": "free",
-   "nameSource": "guess"
+   "nameSource": "guess",
+   "w": 2
   },
   "Shelf_Wine": {
    "file": "o_shelf_wine.svg",
@@ -157,7 +162,8 @@
    "file": "o_beer_machine.svg",
    "name": "啤酒机",
    "kind": "free",
-   "nameSource": "guess"
+   "nameSource": "guess",
+   "w": 2
   },
   "OrderTab": {
    "file": "m_order.svg",
@@ -438,6 +444,16 @@
   {
    "match": "^Trashbin_(Normal|Outdoor)",
    "file": "d_trashbin_street.svg"
+  },
+  {
+   "match": "^Door_Toilet",
+   "file": "d_toilet_door.svg",
+   "label": "厕所",
+   "dy": -70
+  },
+  {
+   "match": "^Toilet$",
+   "file": "d_toilet.svg"
   }
  ],
  "service": {
@@ -446,5 +462,12 @@
   "PickUp2": "出餐台",
   "CupHolder": "取杯器"
  },
- "_说明": "每个素材是 assets/map-parts 下的单个 SVG（原点=设备中心，台面机器画在所在格内）。改素材后运行 build_map.py --all 重新生成地图。nameSource=game 表示名称取自游戏文本，guess 表示是我的暂定叫法。"
+ "_说明": "每个素材是 assets/map-parts 下的单个 SVG（原点=设备中心，台面机器画在所在格内）。改素材后运行 build_map.py --all 重新生成地图。nameSource=game 表示名称取自游戏文本，guess 表示是我的暂定叫法。",
+ "rack": {
+  "stem": "Shelf_OnTable",
+  "file": "o_rack.svg",
+  "name": "增高架",
+  "card": "新增桌台",
+  "nameSource": "game"
+ }
 }
