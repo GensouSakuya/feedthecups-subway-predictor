@@ -19,6 +19,7 @@ body {
     radial-gradient(900px 400px at 10% -10%, rgba(124,156,255,.14), transparent 60%),
     radial-gradient(800px 380px at 95% 0%, rgba(79,209,197,.10), transparent 60%), var(--bg);
 }
+.autonote { margin: 8px 0 12px; padding: 8px 12px; border-radius: 8px; background: rgba(255,196,77,.12); border: 1px solid rgba(255,196,77,.45); color: #ffd98a; font-size: 13px; line-height: 1.6; }
 .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
 header h1 { margin: 0; font-size: 26px; letter-spacing: .5px; }
 header h1 span { color: var(--accent); }
@@ -140,6 +141,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
       <button id="clear">清空勾选</button>
       <button id="clearEx" title="取消所有排除">清空排除</button>
     </div>
+    <div id="autoNote" class="autonote" style="display:none"></div>
     <div id="pool"></div>
   </div>
 
@@ -261,16 +263,37 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
     const x = /&ex=([^&]*)/.exec(m[2]);
     try { ex = x && x[1] ? x[1].split(",").map(decodeURIComponent).filter(Boolean) : []; } catch (e) { /* 忽略坏链接 */ }
     const n = /&n=([1-4])/.exec(m[2]);
-    return { dt, req, ex, players: n ? +n[1] : 1 };
+    return { dt, req, ex, players: n ? +n[1] : 1, hasReq: !!r };
   }
 
-  function select(dt, req, silent, ex) {
+  // 难度词条要求的专属卡：跳单日需要「跳跃连击」（否则每次跳单都断连击），极限出杯日需要「平行时间」
+  const DEVIL_CARDS = [["难度-跳单出杯", "跳跃连击", "今天有「跳单出杯」词条：没有「跳跃连击」时每次跳单都会断连击，连击类卡基本白拿。"],
+    ["难度-极限出杯", "平行时间", "今天有「极限出杯」词条：快出和极限出杯互斥，没有「平行时间」就做不到。"]];
+  let autoKeys = new Set(); // 当前日期自动勾选的卡
+  function select(dt, req, silent, ex, keep) {
     current = dt;
     $("date").value = fmt(dt);
     pred = P.predict(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
     cards = O.eligibleCards(pred);
     excluded = new Set((ex || []).filter((k) => cards.some((c) => c.key === k)));
-    selected = new Set((req || []).filter((k) => cards.some((c) => c.key === k) && !excluded.has(k)));
+    // 换日期时先去掉上一天自动勾的卡，再勾上今天的；读链接 / 改人数时保持用户的勾选不动
+    const oldAuto = keep ? new Set() : autoKeys;
+    autoKeys = new Set();
+    const want = (req || []).filter((k) => !oldAuto.has(k));
+    const notes = [];
+    for (const [dk, card, why] of DEVIL_CARDS) {
+      if (!pred.devils.some((d) => d.key === dk)) continue;
+      const c = cards.find((x) => x.key === card);
+      if (!c) continue;
+      autoKeys.add(card);
+      if (excluded.has(card)) { notes.push("「" + c.name + "」被排除了，" + why); continue; }
+      if (!keep && !want.includes(card)) want.push(card);
+      notes.push("已默认勾选「" + c.name + "」。" + why + (dk === "难度-极限出杯" ? "取消勾选也没用，搜索时仍会自动加入。" : "不想要可以取消勾选。"));
+    }
+    selected = new Set(want.filter((k) => cards.some((c) => c.key === k) && !excluded.has(k)));
+    const an = $("autoNote");
+    an.style.display = notes.length ? "block" : "none";
+    an.innerHTML = notes.map(esc).join("<br>");
     $("out").innerHTML = "";
     $("msg").textContent = "";
     if (!silent) writeHash();
@@ -453,11 +476,11 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   $("players").addEventListener("change", (e) => {
     players = +e.target.value;
     P.setPlayers(players); // 卡牌说明按人数换算，重新取一遍
-    select(current, Array.from(selected), true, Array.from(excluded));
+    select(current, Array.from(selected), true, Array.from(excluded), true);
     writeHash();
   });
   const init = parseHash(location.hash);
-  if (init) { players = init.players; P.setPlayers(players); $("players").value = String(players); select(init.dt, init.req, true, init.ex); }
+  if (init) { players = init.players; P.setPlayers(players); $("players").value = String(players); select(init.dt, init.req, true, init.ex, init.hasReq); }
   else select(parse(fmt(new Date())), [], true);
 })();
 </script>
