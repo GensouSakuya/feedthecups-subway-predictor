@@ -28,9 +28,9 @@
     ".dslot img.crop-top{object-position:top}.dslot img.crop-bot{object-position:bottom}" +
     ".dslot.hl .dc{stroke:#ffd54a;stroke-width:3.5;stroke-dasharray:none;fill:rgba(255,213,74,.35)}.dev.hl .dbg{stroke:#ffd54a;stroke-width:3}" +
     ".dev.tgt .dbg{stroke:#4fd1c5;stroke-width:3}.dev.tgt.no .dbg{stroke:#f87171}.dslot.tgt .dc{stroke:#4fd1c5;stroke-width:3.5;stroke-dasharray:none}.dslot.tgt.no .dc{stroke:#f87171}" +
-    // 增高架 / 桌面冰柜 / 红酒柜：没放东西的格子几乎透明，能看见器具本身；放了原料的格子照常
-    ".dev[data-dk=r]:not(.has) .dbg{fill:rgba(20,26,40,.08);stroke:rgba(44,53,80,.35)}.dev[data-dk=r] .dslot:not(.on) .dc{fill:rgba(15,20,32,.1);stroke-opacity:.55}" +
-    ".dev[data-dk=r].tgt .dbg{fill:rgba(20,26,40,.5)}.dev[data-dk=r] .dslot.tgt .dc{fill:rgba(79,209,197,.25)}" +
+    // 所有带槽位的器具：没放东西的格子几乎透明，能看见器具本身；放了原料的格子照常
+    ".dev:not(.has) .dbg{fill:rgba(20,26,40,.08);stroke:rgba(44,53,80,.35)}.dev .dslot:not(.on) .dc{fill:rgba(15,20,32,.1);stroke-opacity:.55}" +
+    ".dev.tgt .dbg{fill:rgba(20,26,40,.5)}.dev .dslot.tgt .dc{fill:rgba(79,209,197,.25)}" +
     ".dev .dhit{fill:transparent}";
 
   function load(name) {
@@ -179,8 +179,6 @@
       if (bad) { toast(bad); return false; }
       const arr = (stock[d.uid] = (stock[d.uid] || []).slice(0, d.n));
       while (arr.length < d.n) arr.push(null);
-      const dup = arr.findIndex((k, i) => k === key && i !== idx);
-      if (dup >= 0) { toast("「" + ((items[key] || {}).name || key) + "」已经在这台" + d.name + "里了"); return false; }
       let i = idx;
       if (i == null) {
         i = arr.findIndex((k) => !k);
