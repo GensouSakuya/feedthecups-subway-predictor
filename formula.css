@@ -42,6 +42,9 @@
 .ing.o { background: rgba(79,209,197,.14); }
 .arrow { color: var(--muted); font-size: 11px; }
 .gi { width: 26px; height: 26px; vertical-align: middle; }
+.gi.crop-top, .gi.crop-bot { object-fit: cover; height: 19px; }
+.gi.crop-top { object-position: top; }
+.gi.crop-bot { object-position: bottom; }
 .ing.ic, .tag.ic { display: inline-flex; align-items: center; gap: 1px; padding: 0; background: none; border: 0; }
 .ing.ic b { font-size: 12px; margin-left: 0; }
 .ing.ic.o .gi { filter: drop-shadow(0 0 3px rgba(79,209,197,.7)); }
@@ -56,3 +59,25 @@
 .ing.mix .mn { color: var(--new); font-weight: 700; margin: 0; }
 .ing.mix .pt { color: var(--text); }
 .badge.pl { background: rgba(255,159,107,.16); color: var(--new); }
+
+/* 并排菜单栏的紧凑行（index.html） */
+.mrow { border-bottom: 1px solid rgba(255,255,255,.07); padding: 5px 2px; }
+.mrow.hl { background: rgba(255,213,74,.14); border-radius: 6px; }
+.mline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mline .mn { font-weight: 700; font-size: 14px; min-width: 5.5em; cursor: pointer; }
+.mline .mn:hover { text-decoration: underline; }
+.mline .ml, .mline .md { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.mline .md { margin-left: auto; padding-left: 8px; border-left: 1px dashed rgba(255,255,255,.18); }
+.mline .ar { color: var(--muted, #8a93a8); font-style: normal; font-size: 12px; }
+.mi { position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 1px 3px; border-radius: 6px; font-size: 12px; }
+.mi img { width: 26px; height: 26px; display: block; }
+.mi img.crop-top, .mi img.crop-bot { object-fit: cover; height: 19px; }
+.mi img.crop-top { object-position: top; } .mi img.crop-bot { object-position: bottom; }
+.mi b { font-size: 12px; }
+.mi.dr { cursor: grab; background: rgba(79,209,197,.10); outline: 1px solid rgba(79,209,197,.35); }
+.mi.dr:hover, .mi.hov { background: rgba(255,213,74,.25); outline-color: #ffd54a; }
+.mi.gr { opacity: .4; cursor: default; }
+.mi.dr.np::before { content: ""; position: absolute; left: -2px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 2px #1b2030; z-index: 1; }
+.mi.dr.pd::after { content: "✓"; position: absolute; right: -3px; bottom: -4px; font-size: 11px; font-weight: 700; color: #34d399; text-shadow: 0 0 3px #000, 0 0 3px #000; }
+.mrow .mfull { display: none; margin: 6px 0 4px; }
+.mrow.open .mfull { display: block; }

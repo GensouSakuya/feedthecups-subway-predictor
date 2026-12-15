@@ -19,8 +19,10 @@
     const ICONS = window.SUBWAY_ICONS || {};
     // 先按图标名查，再按中文名（"n:" 前缀）查；Wiki 都没有的退回文字
     const iconUrl = (icon, name) => ICONS[icon] || ICONS["n:" + name];
+    // 酱类的 _up / _down 图是 36×142 的细高图（图标 + 长箭头），不能压成方块：按图标所在的一端裁出来
+    const giCls = (icon) => (/^Icon_syrup_.*_up$/.test(icon || "") ? "gi crop-top" : /^Icon_syrup_.*_down$/.test(icon || "") ? "gi crop-bot" : "gi");
     const gi = (icon, name) => iconUrl(icon, name)
-      ? '<img class="gi" src="' + iconUrl(icon, name) + '" alt="' + esc(name) + '" title="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer">'
+      ? '<img class="' + giCls(icon) + '" src="' + iconUrl(icon, name) + '" alt="' + esc(name) + '" title="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer">'
       : esc(name);
     const STATE_ICON = { 常温: "Ui_icon_state_cold", 冰: "Ui_icon_state_ice", 热: "Ui_icon_state_hot" };
     const ICON_BY_NAME = window.SUBWAY_DATA.iconByName || {};
@@ -162,7 +164,44 @@
         "</div>";
     }
   
-    return { esc, ICONS, iconUrl, gi, formulaCard, barGuide };
+    // ---- 并排菜单栏：紧凑行 + 可拖到地图器具里的原料 ----
+    // 原料注册表：key -> { key, name, url, cls, pl, why }；pl 是能放进哪类器具（见 build_data.py 的 place_of），空 = 放不进（why 说明）
+    function itemRegistry(formulas) {
+      const reg = {};
+      const add = (key, name, icon, pl, why) => {
+        if (!key || reg[key]) return;
+        reg[key] = { key, name, icon, url: iconUrl(icon, name), cls: giCls(icon), pl: pl || "", why: why || "" };
+      };
+      formulas.forEach((f) => {
+        (f.ingredients || []).forEach((i) => add(i.key, i.name, i.icon, i.pl, i.why));
+        add(f.topKey, f.top, f.topIcon, "r");
+        add(f.hangKey, f.hang, f.hangIcon, "r");
+      });
+      return reg;
+    }
+    // 一行：名称 + 原料（可拖）+ 装饰 + 小料（灰）；点名称展开完整配方
+    function compactRow(f, reg) {
+      const chip = (key, name, num) => {
+        const it = reg[key] || { name, url: "", pl: "", why: "" };
+        const drag = !!it.pl;
+        const body = it.url ? '<img class="' + it.cls + '" src="' + esc(it.url) + '" alt="' + esc(it.name) + '" draggable="false" referrerpolicy="no-referrer">' : esc(it.name);
+        const tip = it.name + (drag ? "：拖到地图上的器具里" : "：" + (it.why || ""));
+        return '<span class="mi ' + (drag ? "dr" : "gr") + (it.url ? " ic" : "") + '" data-ing="' + esc(key) + '"' + (drag ? ' draggable="true"' : "") + ' title="' + esc(tip) + '">' + body + (num > 1 ? "<b>×" + num + "</b>" : "") + "</span>";
+      };
+      const gray = (names, icons, why) => (names || []).map((n, k) => {
+        const u = iconUrl(icons && icons[k], n);
+        return '<span class="mi gr' + (u ? " ic" : "") + '" title="' + esc(n + "：" + why) + '">' + (u ? '<img class="' + giCls(icons && icons[k]) + '" src="' + esc(u) + '" alt="' + esc(n) + '" draggable="false" referrerpolicy="no-referrer">' : esc(n)) + "</span>";
+      }).join("");
+      const ings = (f.ingredients || []).map((i) => chip(i.key, i.name, i.num));
+      const deco = (f.topKey ? chip(f.topKey, f.top, 1) : "") + (f.hangKey ? chip(f.hangKey, f.hang, 1) : "") +
+        gray(f.condiments, f.condIcons, "放在小料冰柜（小料盒）") + gray(f.extras, f.extraIcons, "放在小料冰柜（小料盒）");
+      const keys = (f.ingredients || []).map((i) => i.key).concat(f.topKey ? [f.topKey] : [], f.hangKey ? [f.hangKey] : []).filter((k) => reg[k] && reg[k].pl);
+      return '<div class="mrow" data-f="' + esc(f.key) + '" data-keys="' + esc(keys.join("|")) + '"><div class="mline"><span class="mn" title="点击展开完整配方">' + esc(f.name) + "</span>" +
+        '<span class="ml">' + ings.join(f.ordered ? '<i class="ar">→</i>' : "") + "</span>" +
+        (deco ? '<span class="md">' + deco + "</span>" : "") + '</div><div class="mfull"></div></div>';
+    }
+
+    return { esc, ICONS, iconUrl, gi, formulaCard, barGuide, itemRegistry, compactRow };
   }
   root.SubwayView = { create };
 })(typeof window !== "undefined" ? window : globalThis);
