@@ -271,7 +271,7 @@
 
     /*
      * pred：predict() 的结果（用到 menu、devils、reward）。ownedKeys：当前卡组。
-     * opts：{ players（1~4，默认 1）, target, maxCups, multiplayer }。人数决定卡牌数值倍率 M（GameLogic.return_Multiplayer）和默认的满额目标。
+     * opts：{ players（1~4，默认 1）, target, maxCups, multiplayer, forceJump }。forceJump：没有「跳单出杯」词条时也按全部跳单出杯计算（选卡优化里勾选了跳跃连击）。人数决定卡牌数值倍率 M（GameLogic.return_Multiplayer）和默认的满额目标。
      */
     function simulateIncome(pred, ownedKeys, opts) {
       opts = opts || {};
@@ -280,6 +280,8 @@
       const target = opts.target != null ? opts.target : pred.reward.clear.rows[players - 1].need;
       const maxCups = opts.maxCups || MAX_CUPS;
       const gate = gatesOf(pred);
+      const forcedJump = !!opts.forceJump && !gate.jump;
+      if (opts.forceJump) gate.jump = true;
       const K = buildK(ownedKeys);
       const machines = (pred.scene && pred.scene.machines) || [];
       const event = pred.event && pred.event.key;
@@ -292,7 +294,7 @@
       const cls = classify(ownedKeys, K, gate);
       // 基础连击 = 开局连击（永生花、气球+，GameUI.gd:1097-1133），取票器的随机 +1 不计；最大连击 = 上限（GameLogic.gd:1869-1891）
       const comboBase = Math.min(K.comboCap, K.yongsheng + K.qiqiu);
-      const result = { target, maxCups, gate, comboBase, comboMax: K.comboCap, cards: cls, cups: null, reached: false, total: 0, samples: [], note: "" };
+      const result = { target, maxCups, gate, forcedJump, comboBase, comboMax: K.comboCap, cards: cls, cups: null, reached: false, total: 0, samples: [], note: "" };
       if (!N) { result.note = "菜单为空"; return result; }
 
       const slow = K.parallel; // IsSlow：默认全部快出，只有平行时间才会同时触发极限出杯

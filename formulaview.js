@@ -20,7 +20,11 @@
     // 先按图标名查，再按中文名（"n:" 前缀）查；Wiki 都没有的退回文字
     const iconUrl = (icon, name) => ICONS[icon] || ICONS["n:" + name];
     // 酱类的 _up / _down 图是 36×142 的细高图（图标 + 长箭头），不能压成方块：按图标所在的一端裁出来
-    const giCls = (icon) => (/^Icon_syrup_.*_up$/.test(icon || "") ? "gi crop-top" : /^Icon_syrup_.*_down$/.test(icon || "") ? "gi crop-bot" : "gi");
+    // 比例 = 图标块（连边距）的高 / 宽，量自原图：巧克力 36×28、焦糖 32×29（箭头在块下面 / 上面，不能带进来）
+    const giCls = (icon) => {
+      const m = /^Icon_syrup_(chocolate|caramel)_(up|down)$/.exec(icon || "");
+      return m ? "gi crop-" + (m[2] === "up" ? "top" : "bot") + " sy-" + m[1] : "gi";
+    };
     const gi = (icon, name) => iconUrl(icon, name)
       ? '<img class="' + giCls(icon) + '" src="' + iconUrl(icon, name) + '" alt="' + esc(name) + '" title="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer">'
       : esc(name);

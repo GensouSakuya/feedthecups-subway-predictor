@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>地铁选卡优化 · Feed The Cups</title>
+<link rel="stylesheet" href="formula.css">
 <style>
 :root {
   --bg: #0f1420; --bg2: #151b2b; --card: #1a2133; --card2: #20293e; --line: #2a3450;
@@ -111,6 +112,8 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
 #tip { position: fixed; z-index: 50; max-width: 320px; pointer-events: none; display: none; background: #0b101c; border: 1px solid var(--accent2); border-radius: 10px; padding: 10px 14px; box-shadow: 0 8px 28px rgba(0,0,0,.5); }
 #tip .tt { font-weight: 700; margin-bottom: 4px; }
 #tip .tb { opacity: .9; font-size: 13px; white-space: pre-line; }
+#fmtip { position: fixed; z-index: 51; width: 440px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: hidden; pointer-events: none; display: none; background: #0b101c; border: 1px solid var(--accent2); border-radius: 12px; padding: 10px 12px; box-shadow: 0 10px 32px rgba(0,0,0,.55); }
+.chip[data-fm] { cursor: help; }
 [data-tip-body] { cursor: help; }
 .badge.pl { white-space: nowrap; font-size: 11px; padding: 1px 7px; border-radius: 6px; font-weight: 600; background: rgba(255,159,107,.16); color: var(--new); }
 </style>
@@ -186,10 +189,13 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
   </div>
 </div>
 <div id="tip"></div>
+<div id="fmtip"></div>
 <script src="data.js"></script>
 <script src="icons.js"></script>
 <script src="predictor.js"></script>
 <script src="income.js"></script>
+<script src="bar.js"></script>
+<script src="formulaview.js"></script>
 <script src="optimizer.js"></script>
 <script>
 (function () {
@@ -236,6 +242,30 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
     tipEl.style.top = Math.max(8, y) + "px";
   });
   document.addEventListener("mouseout", (e) => { if (tipOf(e.target) && !tipOf(e.relatedTarget)) tipEl.style.display = "none"; });
+
+  // 菜单悬停：显示这道饮品的完整配方（和每日预测页的配方卡片一样）
+  const V = SubwayView.create(() => (pred ? pred.devils.map((d) => d.key) : []));
+  const fmEl = $("fmtip");
+  const fmOf = (t) => (t && t.closest ? t.closest("[data-fm]") : null);
+  document.addEventListener("mouseover", (e) => {
+    const el = fmOf(e.target);
+    if (!el || !pred) return;
+    const f = pred.menu.find((x) => x.key === el.dataset.fm);
+    if (!f) return;
+    fmEl.innerHTML = V.formulaCard(f);
+    fmEl.style.display = "block";
+    placeFm(e);
+  });
+  function placeFm(e) {
+    const pd = 16;
+    let x = e.clientX + pd, y = e.clientY + pd;
+    if (x + fmEl.offsetWidth > innerWidth - 8) x = e.clientX - fmEl.offsetWidth - pd;
+    if (y + fmEl.offsetHeight > innerHeight - 8) y = innerHeight - 8 - fmEl.offsetHeight;
+    fmEl.style.left = Math.max(8, x) + "px";
+    fmEl.style.top = Math.max(8, y) + "px";
+  }
+  document.addEventListener("mousemove", (e) => { if (fmEl.style.display === "block" && fmOf(e.target)) placeFm(e); });
+  document.addEventListener("mouseout", (e) => { if (fmOf(e.target) && !fmOf(e.relatedTarget)) fmEl.style.display = "none"; });
 
   let current = null;
   let pred = null;
@@ -322,7 +352,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
       '<div class="sub">难度词条</div><div class="chips">' +
       p.devils.slice().reverse().map((d) => '<span class="chip"' + tipAttr(d.name, d.info) + ">" + esc(d.name) + (d.added ? ' <span class="badge up">新增</span>' : "") + "</span>").join("") + "</div>" +
       '<div class="sub">菜单</div><div class="chips">' +
-      p.menu.map((f) => '<span class="chip">' + esc(f.name) + " ¥" + (f.price || 0) + "</span>").join("") + "</div>";
+      p.menu.map((f) => '<span class="chip" data-fm="' + esc(f.key) + '">' + esc(f.name) + " ¥" + (f.price || 0) + "</span>").join("") + "</div>";
   }
 
   function renderPool() {
@@ -417,6 +447,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
       "<small>重抽 " + pl.rerolls + " 次 · 花 " + fmtN(pl.spent) + " / " + fmtN(pl.budget) + " · 平均每杯 " + fmtN(Math.round(inc.avg || 0)) + "</small>" +
       '<span class="plan-actions"><a href="' + esc(hash) + '" target="_blank">在预测页打开</a><button data-copy="' + esc(pl.steps) + '">复制步骤</button></span></div>' +
       reqLine +
+      (inc.forcedJump ? '<div class="sub" style="margin:4px 0">已勾选跳跃连击：今天没有「跳单出杯」词条，这里按<b>所有出杯都是跳单出杯</b>计算（需要你自己去跳单）。</div>' : "") +
       "<table><thead><tr><th>轮</th><th>重抽</th><th>最终候选（✔ 选中，虚线 = 必备卡）</th></tr></thead><tbody>" + rows + "</tbody></table>" +
       (inc.cards ? "<details><summary>未计入的卡（" + inc.cards.unsupported.length + "）· 不生效（" + inc.cards.inactive.length + "）</summary>" +
         "<div>未计入：</div>" + list(inc.cards.unsupported, true) + "<div>不生效 / 无收入效果：</div>" + list(inc.cards.inactive, true) + "</details>" : "") +

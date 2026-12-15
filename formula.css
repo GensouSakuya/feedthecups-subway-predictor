@@ -42,7 +42,10 @@
 .ing.o { background: rgba(79,209,197,.14); }
 .arrow { color: var(--muted); font-size: 11px; }
 .gi { width: 26px; height: 26px; vertical-align: middle; }
-.gi.crop-top, .gi.crop-bot { object-fit: cover; height: 19px; }
+.gi.crop-top, .gi.crop-bot { object-fit: cover; height: auto; }
+.gi.sy-chocolate { aspect-ratio: 36 / 28; }
+.gi.sy-caramel { aspect-ratio: 32 / 29; }
+.gi.sy-caramel.crop-bot { aspect-ratio: 32 / 27; }
 .gi.crop-top { object-position: top; }
 .gi.crop-bot { object-position: bottom; }
 .ing.ic, .tag.ic { display: inline-flex; align-items: center; gap: 1px; padding: 0; background: none; border: 0; }
@@ -71,7 +74,7 @@
 .mline .ar { color: var(--muted, #8a93a8); font-style: normal; font-size: 12px; }
 .mi { position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 1px 3px; border-radius: 6px; font-size: 12px; }
 .mi img { width: 26px; height: 26px; display: block; }
-.mi img.crop-top, .mi img.crop-bot { object-fit: cover; height: 19px; }
+.mi img.crop-top, .mi img.crop-bot { object-fit: cover; height: auto; }
 .mi img.crop-top { object-position: top; } .mi img.crop-bot { object-position: bottom; }
 .mi b { font-size: 12px; }
 .mi.dr { cursor: grab; background: rgba(79,209,197,.10); outline: 1px solid rgba(79,209,197,.35); }

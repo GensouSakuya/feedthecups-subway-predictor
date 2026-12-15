@@ -21,17 +21,22 @@
   const KEY = "ftc-maplayout:";
   const STOCK_KEY = "ftc-mapstock:";
   // 每类器具能收的原料类别（build_data.py 的 place_of）：r 瓶 / 罐 / 粉等，ic 冰淇淋口味，bm 金属啤酒桶，bs 木桶啤酒
-  const ACCEPT = { r: ["r"], ic: ["ic"], bm: ["bm"], bs: ["bm", "bs"] };
+  // t = 空桌面（每格 1 个，瓶 / 罐 / 粉和啤酒桶都行；冰淇淋口味要进机器）
+  const ACCEPT = { r: ["r"], ic: ["ic"], bm: ["bm"], bs: ["bm", "bs"], t: ["r", "bm", "bs"] };
   const CSS = ".dslot{cursor:pointer}.dslot .dc{fill:rgba(15,20,32,.72);stroke:#c3cce0;stroke-width:1.5;stroke-dasharray:4 3}" +
     ".dslot.on .dc{stroke-dasharray:none;fill:rgba(255,255,255,.9);stroke:#4a5163}.dbg{fill:rgba(20,26,40,.55);stroke:#2c3550;stroke-width:1.5}" +
-    ".dslot img{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}.dslot img.crop-top,.dslot img.crop-bot{object-fit:cover}" +
+    ".dslot img{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}.dslot img.crop-top,.dslot img.crop-bot{object-fit:cover;height:auto;width:100%}.dslot .ic{width:100%;height:100%;display:flex;align-items:center;justify-content:center}.dslot img.sy-chocolate{aspect-ratio:36/28}.dslot img.sy-caramel{aspect-ratio:32/29}.dslot img.sy-caramel.crop-bot{aspect-ratio:32/27}" +
     ".dslot img.crop-top{object-position:top}.dslot img.crop-bot{object-position:bottom}" +
     ".dslot.hl .dc{stroke:#ffd54a;stroke-width:3.5;stroke-dasharray:none;fill:rgba(255,213,74,.35)}.dev.hl .dbg{stroke:#ffd54a;stroke-width:3}" +
     ".dev.tgt .dbg{stroke:#4fd1c5;stroke-width:3}.dev.tgt.no .dbg{stroke:#f87171}.dslot.tgt .dc{stroke:#4fd1c5;stroke-width:3.5;stroke-dasharray:none}.dslot.tgt.no .dc{stroke:#f87171}" +
     // 所有带槽位的器具：没放东西的格子几乎透明，能看见器具本身；放了原料的格子照常
     ".dev:not(.has) .dbg{fill:rgba(20,26,40,.08);stroke:rgba(44,53,80,.35)}.dev .dslot:not(.on) .dc{fill:rgba(15,20,32,.1);stroke-opacity:.55}" +
     ".dev.tgt .dbg{fill:rgba(20,26,40,.5)}.dev .dslot.tgt .dc{fill:rgba(79,209,197,.25)}" +
-    ".dev .dhit{fill:transparent}";
+    ".dev.off{display:none}.dev .dhit{fill:transparent}" +
+    // 空桌面：平时完全不显示（也不挡着器具），拖原料时才出现；放了原料的才响应点击
+    ".dev[data-dk=t] .dbg{display:none}.dev[data-dk=t] .dhit{pointer-events:none}.dev[data-dk=t] .dslot{pointer-events:none}.dev[data-dk=t] .dslot.on{pointer-events:all}" +
+    ".dev[data-dk=t] .dslot:not(.on) .dc{opacity:0}.mdrag .dev[data-dk=t] .dhit{pointer-events:all}.mdrag .dev[data-dk=t] .dslot{pointer-events:all}.mdrag .dev[data-dk=t] .dslot:not(.on) .dc{opacity:.85}" +
+    ".dev[data-dk=t] .dslot.tgt .dc{opacity:1}";
 
   function load(name) {
     return new Promise((resolve, reject) => {
@@ -98,7 +103,7 @@
     const placedCount = () => placed().size;
     function placed() {
       const out = new Set();
-      devs.forEach((d, uid) => (stock[uid] || []).forEach((k) => { if (k) out.add(k); }));
+      devs.forEach((d, uid) => { if (!d.g.classList.contains("off")) (stock[uid] || []).forEach((k) => { if (k) out.add(k); }); });
       return out;
     }
     function saveStock() {
@@ -110,6 +115,7 @@
     function geom(kind, n) {
       const c = kind === "r" ? 34 : 44, gap = kind === "r" ? 4 : 6, pad = 5;
       const cells = [];
+      if (n === 1) return { cells: [[-20, -20, 40, 40]], bg: [-23, -23, 46, 46] };
       if (n === 3) { for (let i = 0; i < 3; i++) cells.push([-(1.5 * c + gap) + i * (c + gap), -c / 2, c, c]); return { cells, bg: [-(1.5 * c + gap) - pad, -c / 2 - pad, 3 * c + 2 * gap + 2 * pad, c + 2 * pad] }; }
       for (let i = 0; i < n; i++) cells.push([(i % 2 ? gap / 2 : -c - gap / 2), (i >> 1 ? gap / 2 : -c - gap / 2), c, c]);
       return { cells, bg: [-c - gap / 2 - pad, -c - gap / 2 - pad, 2 * c + gap + 2 * pad, 2 * c + gap + 2 * pad] };
@@ -138,12 +144,20 @@
         c.g.dataset.key = k || "";
         const b = c.box;
         c.sc.innerHTML = k ? (it && it.url
-          ? '<foreignObject x="' + (b[0] + 2) + '" y="' + (b[1] + 2) + '" width="' + (b[2] - 4) + '" height="' + (b[3] - 4) + '"><img xmlns="http://www.w3.org/1999/xhtml" src="' + esc_(it.url) + '" class="' + esc_(it.cls || "") + '" alt="" draggable="false" referrerpolicy="no-referrer"></foreignObject>'
+          ? '<foreignObject x="' + (b[0] + 2) + '" y="' + (b[1] + 2) + '" width="' + (b[2] - 4) + '" height="' + (b[3] - 4) + '"><div xmlns="http://www.w3.org/1999/xhtml" class="ic"><img src="' + esc_(it.url) + '" class="' + esc_(it.cls || "") + '" alt="" draggable="false" referrerpolicy="no-referrer"></div></foreignObject>'
           : '<text x="' + (b[0] + b[2] / 2) + '" y="' + (b[1] + b[3] / 2 + 5) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2030">' + esc_(((it && it.name) || k).slice(0, 2)) + "</text>") +
           "<title>" + esc_((it && it.name) || k) + "（" + esc_(d.name) + "）</title>" : "";
       });
     }
     const renderAll = () => devs.forEach(renderDev);
+    // 空桌面只在没被器具 / 增高架占着时才有
+    function syncTops() {
+      devs.forEach((d) => {
+        if (d.kind !== "t") return;
+        const key = d.g.dataset.cell;
+        d.g.classList.toggle("off", at.has(key) || rackAt.has(key));
+      });
+    }
     svg.querySelectorAll(".dev").forEach(buildDev);
 
     // 能不能放：返回不能放的原因（空串 = 可以）
@@ -152,7 +166,7 @@
       if (!it) return "没有这个原料的信息";
       if (!it.pl) return "「" + it.name + "」" + (it.why || "不能放进器具");
       if (!ACCEPT[d.kind].includes(it.pl)) {
-        if (d.kind === "r") return it.pl === "ic" ? "冰淇淋口味要放进冰淇淋机" : "啤酒要放进啤酒机或啤酒架";
+        if (d.kind === "r" || d.kind === "t") return it.pl === "ic" ? "冰淇淋口味要放进冰淇淋机" : "啤酒要放进啤酒机或啤酒架";
         if (d.kind === "ic") return d.name + "只能放冰淇淋口味";
         if (d.kind === "bm") return it.pl === "bs" ? "啤酒机只收小麦、IPA、世涛，「" + it.name + "」请放啤酒架" : d.name + "只能放啤酒桶";
         return d.name + "只能放啤酒桶";
@@ -199,15 +213,20 @@
     // 屏幕坐标下的器具 / 槽位
     function slotAt(x, y) {
       const els = document.elementsFromPoint(x, y);
-      for (const el of els) {
-        const s = el.closest && el.closest(".dslot");
-        if (s && svg.contains(s)) { const dg = s.closest(".dev"); return { d: devs.get(dg.dataset.du), i: +s.dataset.i }; }
-      }
-      for (const el of els) {
-        const dg = el.closest && el.closest(".dev");
-        if (dg && svg.contains(dg)) return { d: devs.get(dg.dataset.du), i: null };
-      }
-      return null;
+      const pick = (sel) => { // 器具自己的格子优先于它下面的空桌面
+        for (const el of els) {
+          const s = el.closest && el.closest(".dslot");
+          if (!s || !svg.contains(s)) continue;
+          const dg = s.closest(".dev");
+          if (dg.dataset.dk === "t" ? sel === "t" : sel === "d") return { d: devs.get(dg.dataset.du), i: +s.dataset.i };
+        }
+        for (const el of els) {
+          const dg = el.closest && el.closest(".dev");
+          if (dg && svg.contains(dg) && (dg.dataset.dk === "t" ? sel === "t" : sel === "d")) return { d: devs.get(dg.dataset.du), i: null };
+        }
+        return null;
+      };
+      return pick("d") || pick("t");
     }
     const clearTgt = () => svg.querySelectorAll(".tgt").forEach((e) => e.classList.remove("tgt", "no"));
     // 从菜单拖原料进来（HTML5 拖放；原料 key 由页面放在 SubwayMapEdit.dragging）
@@ -233,13 +252,10 @@
       const t = slotAt(e.clientX, e.clientY);
       if (t) putIn(t.d, key, t.i);
     });
-    // 点已放的格子 = 清空（拖动器具后松手不算点击）
+    // 点已放的格子 = 清空。不用 click：按下时器具会进入拖动（DOM 被挪动、指针被捕获），click 常常丢；
+    // 改成按下时记下点在哪个格子上，松手时位移很小就当作点击
     let dragMoved = false;
-    svg.addEventListener("click", (e) => {
-      if (dragMoved) { dragMoved = false; return; }
-      const t = slotAt(e.clientX, e.clientY);
-      if (t && t.i != null) clearSlot(t.d, t.i);
-    });
+    let tap = null;
     // 悬停格子 → 通知页面高亮用到这个原料的饮品
     let hoverKey = null;
     svg.addEventListener("mousemove", (e) => {
@@ -271,6 +287,7 @@
         else localStorage.removeItem(RACK_KEY + name);
       } catch (e) { /* 忽略 */ }
       saveStock();
+      syncTops();
       if (onChange) onChange(moved(), placedCount());
     };
 
@@ -365,9 +382,11 @@
         g.remove();
       }
       for (let i = racks.length; i < n; i++) addRack(i, saved[i]);
+      syncTops();
       if (onChange) onChange(moved(), placedCount());
     }
     setRacks((opts && opts.racks) || 0);
+    syncTops();
 
     // ---- 拖动 ----
     const toSvg = (e) => {
@@ -433,6 +452,8 @@
       return [cx, cy];
     };
     svg.addEventListener("pointerdown", (e) => {
+      const hit = e.button === 0 ? slotAt(e.clientX, e.clientY) : null;
+      tap = hit && hit.i != null && hit.d.cells[hit.i].g.dataset.key ? { d: hit.d, i: hit.i, x: e.clientX, y: e.clientY } : null;
       const u = e.target.closest && e.target.closest(".unit[data-drag]");
       if (!u && e.button === 0 && view.w < vb0.w - 1) { // 放大后，在空白 / 不可拖的地方按住拖动 = 平移
         e.preventDefault();
@@ -502,12 +523,19 @@
       at.set(cx + "," + cy, u);
       save();
     };
-    svg.addEventListener("pointerup", (e) => { pan = null; end(e, false); });
-    svg.addEventListener("pointercancel", (e) => { pan = null; end(e, true); });
+    svg.addEventListener("pointerup", (e) => {
+      pan = null;
+      end(e, false);
+      const t = tap;
+      tap = null;
+      if (t && Math.abs(e.clientX - t.x) + Math.abs(e.clientY - t.y) < 6) clearSlot(t.d, t.i);
+    });
+    svg.addEventListener("pointercancel", (e) => { pan = null; tap = null; end(e, true); });
 
     return {
       setRacks,
       setItems(o) { items = o || {}; renderAll(); },
+      setDragging(on) { svg.classList.toggle("mdrag", !!on); }, // 正在从菜单拖原料：显示空桌面的落点
       highlight,
       placed,
       clearStock() { stock = {}; try { localStorage.removeItem(STOCK_KEY + name); } catch (e) { /* 忽略 */ } renderAll(); if (onChange) onChange(moved(), 0); },
@@ -519,6 +547,7 @@
         setRacks(0);
         try { localStorage.removeItem(KEY + name); localStorage.removeItem(RACK_KEY + name); localStorage.removeItem(STOCK_KEY + name); } catch (e) { /* 忽略 */ }
         setRacks(n);
+        syncTops();
         if (onChange) onChange(0, 0);
       },
     };

@@ -127,6 +127,8 @@
       const base = pred.finalCards.map((c) => c.key);
       const exclude = new Set(opts.exclude || []);
       const req = Array.from(new Set(required));
+      // 勾选了跳跃连击：不管今天有没有「跳单出杯」词条，所有出杯都按跳单出杯算（玩家自己去跳单）
+      const forceJump = req.some((k) => k === "跳跃连击" || k === "跳跃连击+");
       // 排除的卡不能选；必备卡（含升级卡要先有的基础卡）里有被排除的就不可能满足
       const chain = (k) => {
         const c = cardByKey.get(k);
@@ -158,13 +160,13 @@
         evals++;
         const scoreOf = (r) => (r.reached ? r.cups - (r.total - target) / r.avg // 杯数是整数，减去超出目标的部分，让同杯数的方案能分出高下
           : MAX_CUPS + (1 - r.total / target) * MAX_CUPS);
-        let r = I.simulateIncome(pred, owned, { target, players, maxCups: MAX_CUPS });
+        let r = I.simulateIncome(pred, owned, { target, players, maxCups: MAX_CUPS, forceJump });
         let score, possible = true;
         if (r.impossible) {
           // 做不到不能直接剪掉，否则「先选平行时间」这条路的所有中间卡组都被丢掉。
           // 按「如果已经有平行时间」估一个潜力分，排在真正做得到的卡组后面
           possible = false;
-          r = I.simulateIncome(pred, owned.concat([PARALLEL]), { target, players, maxCups: MAX_CUPS });
+          r = I.simulateIncome(pred, owned.concat([PARALLEL]), { target, players, maxCups: MAX_CUPS, forceJump });
           score = r.impossible ? Infinity : PENALTY + scoreOf(r);
         } else score = scoreOf(r);
         const out = { score, reached: possible && !!r.reached, cups: possible ? r.cups : null, total: r.total };
@@ -275,7 +277,7 @@
       }
       const toPlan = (n) => {
         const rp = replay(pred, n.steps.split("").map((c) => (c === "r" ? "r" : +c)));
-        const r = I.simulateIncome(pred, rp.owned, { target, players, maxCups: MAX_CUPS });
+        const r = I.simulateIncome(pred, rp.owned, { target, players, maxCups: MAX_CUPS, forceJump });
         return {
           steps: n.steps,
           deck: rp.owned.map(view),
