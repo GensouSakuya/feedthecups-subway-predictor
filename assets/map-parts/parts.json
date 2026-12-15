@@ -435,11 +435,15 @@
   },
   {
    "match": "^ElecBox",
-   "file": "d_elecbox.svg"
+   "file": "d_elecbox.svg",
+   "label": "电箱",
+   "dy": -55
   },
   {
    "match": "^Phone",
-   "file": "d_phone.svg"
+   "file": "d_phone.svg",
+   "label": "电话",
+   "dy": -35
   },
   {
    "match": "^Trashbin_(Normal|Outdoor)",
