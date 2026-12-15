@@ -421,6 +421,9 @@
       zoomAt(p.x, p.y, e.deltaY < 0 ? 1.2 : 1 / 1.2);
     }, { passive: false });
     svg.style.touchAction = "none";
+    svg.style.userSelect = "none"; // 拖动 / 平移时不要选中地图上的文字
+    svg.style.webkitUserSelect = "none";
+    svg.addEventListener("selectstart", (e) => e.preventDefault());
     let pan = null;
     const clearMarks = () => slots.forEach((r) => r.classList.remove("can", "swap", "no"));
     const targetOf = (u, dx, dy) => {
@@ -432,6 +435,7 @@
     svg.addEventListener("pointerdown", (e) => {
       const u = e.target.closest && e.target.closest(".unit[data-drag]");
       if (!u && e.button === 0 && view.w < vb0.w - 1) { // 放大后，在空白 / 不可拖的地方按住拖动 = 平移
+        e.preventDefault();
         pan = { cx: e.clientX, cy: e.clientY, x: view.x, y: view.y };
         dragMoved = false;
         try { svg.setPointerCapture(e.pointerId); } catch (err) { /* 忽略 */ }
