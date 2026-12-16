@@ -129,6 +129,18 @@
       return (f.finish ? one(f.finish) : "") + (f.can && f.can.length ? ' <span class="arrow">顾客可点</span> ' + f.can.map(one).join("") : "");
     }
   
+    // 蛋卷冰淇淋：每 2 个配料一层（S=1 层、M=2 层、L=3 层）；一层里两个同口味就是只挤一种（图标序列里第二个为空），
+    // 两个不同口味就是同时挤出两种
+    const layered = (f) => /^蛋卷/.test(f.key || "") && (f.ingredients || []).length >= 2 && f.ingredients.length % 2 === 0;
+    const byLayer = (f, items) => {
+      const ing = f.ingredients, out = [];
+      for (let i = 0; i < items.length; i += 2) {
+        const same = ing[i].key === ing[i + 1].key;
+        out.push('<span class="lyr"><i>第' + (i / 2 + 1) + "层</i>" + (same ? items[i] : items[i] + items[i + 1]) + "</span>");
+      }
+      return out.join("");
+    };
+
     function formulaCard(f) {
       const row = (k, v) => (v ? '<div class="fm-r" data-k="' + k + '"><span class="k">' + k + '</span><span class="v">' + v + "</span></div>" : "");
       const tags = (arr) => arr.map((x) => '<span class="tag">' + esc(x) + "</span>").join("");
@@ -156,7 +168,7 @@
         '<span class="fm-price">¥' + (f.price || 0) + "</span></div>" +
         '<div class="fm-s">' + esc(sub) + "</div>" +
         row("出品", stateIcons(f)) +
-        row("配料", ings.join(sep) + (f.ordered ? ' <span class="arrow">（需按顺序）</span>' : "")) +
+        row("配料", (layered(f) ? byLayer(f, ings) : ings.join(sep)) + (f.ordered ? ' <span class="arrow">（需按顺序）</span>' : "")) +
         row("装饰", iconTags(f.condiments, f.condIcons) + (f.top ? iconTags([f.top], [f.topIcon]) : "") + (f.hang ? iconTags([f.hang], [f.hangIcon]) : "")) +
         row("加料", iconTags(f.extras, f.extraIcons)) +
         row("采购", tags(f.bag || [])) +
@@ -201,7 +213,7 @@
         gray(f.condiments, f.condIcons, "放在小料冰柜（小料盒）") + gray(f.extras, f.extraIcons, "放在小料冰柜（小料盒）");
       const keys = (f.ingredients || []).map((i) => i.key).concat(f.topKey ? [f.topKey] : [], f.hangKey ? [f.hangKey] : []).filter((k) => reg[k] && reg[k].pl);
       return '<div class="mrow" data-f="' + esc(f.key) + '" data-keys="' + esc(keys.join("|")) + '"><div class="mline"><span class="mn" title="点击展开完整配方">' + esc(f.name) + "</span>" +
-        '<span class="ml">' + ings.join(f.ordered ? '<i class="ar">→</i>' : "") + "</span>" +
+        '<span class="ml">' + (layered(f) ? byLayer(f, ings) : ings.join(f.ordered ? '<i class="ar">→</i>' : "")) + "</span>" +
         (deco ? '<span class="md">' + deco + "</span>" : "") + '</div><div class="mfull"></div></div>';
     }
 
