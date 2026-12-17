@@ -1,0 +1,76 @@
+/* 原料估算：给定当天菜单和预期杯数，算每种底层原料要备多少份。
+ *
+ * 模型：每杯独立、等概率从菜单 N 个条目里抽一个（游戏里没有点单权重）。
+ * 原料 i 在条目 j 里用 a_ij 份，则每杯用量的均值 μ = mean(a_ij)，方差 σ² = mean(a_ij²) − μ²。
+ * C 杯的总用量：期望 Cμ，标准差 √C·σ。建议备货 = (Cμ + z·√C·σ) × (1 + 损耗)，z = 1.645（95%），损耗 10%。
+ * 穿透：咖啡机的奶泡和牛奶共用同一桶牛奶（每份 1 单位）；破壁的「N 号冰」展开成它的成分；水（水费不计）和冰块不计。
+ */
+(function (root) {
+  const Z = 1.645; // 单侧 95%
+  const LOSS = 0.1; // 废杯 / 重做 / 溢出
+  const SKIP = new Set(["water", "水", "冰块", "碎冰"]);
+  // 榨汁：一个水果出几份汁（Fruit.gd 的 Liquid_Count）；买的是整个水果，所以按「个」折合
+  const JUICE = { 柠檬汁: ["柠檬", 1, "", 20], 橙子汁: ["橙子", 2, "", 20], 胡萝卜汁: ["胡萝卜", 3, "", 20], 黄瓜汁: ["黄瓜", 5, "", 12],
+    甘蔗汁: ["甘蔗", 10, "", 5], 西芹汁: ["西芹", 8, "", 10], 苹果汁: ["苹果", 4, "", 12], 生姜汁: ["生姜", 3, "", 20] }; // 第 4 项：一箱几个（ItemConfig 的 BuyNum）
+  const CREAM = { key: "ice_cream", name: "鲜奶油", icon: "Icon_liquid_bottle_cream", cap: 10, buy: 4 };
+  const BATCH = 20; // 一箱冰淇淋出几份（IceCreamBox.gd 的 ItemMax；冰淇淋机升级 + 后是 30，这里按基础 20）
+  const mix = () => ((typeof window !== "undefined" && window.SUBWAY_DATA) || root.SUBWAY_DATA || {}).iceMix || {};
+  const MILK = { key: "ice_milk", name: "鲜牛奶", icon: "Icon_liquid_bottle_milk", cap: 10, buy: 4 };
+
+  // 一个条目每杯用到的底层原料：Map key -> { key, name, icon, cap, num }
+  function usageOf(f) {
+    const out = new Map();
+    const add = (key, name, icon, cap, num, unit, buy) => {
+      if (!key || SKIP.has(key) || SKIP.has(name) || !(num > 0)) return;
+      const o = out.get(key) || { key, name, icon: icon || "", cap: cap || 0, buy: buy || 0, num: 0, unit: unit || (key === "coffeemaker_coffee" ? "包" : key.startsWith("tealeaf_") ? "袋" : "瓶") };
+      o.num += num;
+      out.set(key, o);
+    };
+    (f.ingredients || []).forEach((i) => {
+      if (i.parts) i.parts.forEach((p) => add("n:" + p.name, p.name, p.icon, 0, p.num || 1));
+      // 冰淇淋：一箱 = 1 瓶鲜牛奶 + 1 瓶鲜奶油 + 1 份口味原料，出 BATCH 份；每份冰淇淋 = 各占 1/BATCH
+      else if (i.key.startsWith("icecream_") && mix()[i.key]) {
+        const m = mix()[i.key];
+        add(MILK.key, MILK.name, MILK.icon, MILK.cap, i.num * MILK.cap / BATCH, "", MILK.buy);
+        add(CREAM.key, CREAM.name, CREAM.icon, CREAM.cap, i.num * CREAM.cap / BATCH, "", CREAM.buy);
+        add(m.key, m.name, "", m.cap, i.num * m.cap / BATCH, m.cap > 1 ? "瓶" : "包", m.buy);
+      }
+      else if (i.key === "coffeemaker_milkfoam") add(MILK.key, MILK.name, MILK.icon, MILK.cap, i.num, "", MILK.buy);
+      else if (JUICE[i.key]) { const j = JUICE[i.key]; add("n:" + j[0], j[0], j[2], 1, i.num / j[1], "个", j[3]); }
+      // 芝士牛奶：一锅 = 满满一瓶牛奶（10 份）+ 1 包芝士，出 10 份（MilkPot.gd / BuyLogic.gd）
+      else if (i.key === "芝士牛奶") { add(MILK.key, MILK.name, MILK.icon, MILK.cap, i.num, "", MILK.buy); add("bag_cheeze", "奶酪", "", 1, i.num / 10, "包", 6); }
+      else add(i.key, i.name, i.icon, i.cap, i.num, "", i.buy);
+    });
+    // 挂壁 / 上层是瓶装（Bottle.gd：每杯 Liquid_Count -1，默认 10）
+    if (f.topKey) add(f.topKey, f.top, f.topIcon, 10, 1, "", f.topBuy);
+    if (f.hangKey) add(f.hangKey, f.hang, f.hangIcon, 10, 1, "", f.hangBuy);
+    return out;
+  }
+
+  // -> [{ key, name, icon, cap, exp, need, packs }]，按建议备货从多到少
+  function estimate(menu, cups) {
+    const n = menu.length;
+    if (!n || !(cups > 0)) return [];
+    const per = menu.map(usageOf);
+    const keys = new Map();
+    per.forEach((m) => m.forEach((o, k) => { if (!keys.has(k)) keys.set(k, o); }));
+    const rows = [];
+    keys.forEach((o, k) => {
+      let s = 0, s2 = 0;
+      per.forEach((m) => { const a = m.has(k) ? m.get(k).num : 0; s += a; s2 += a * a; });
+      const mu = s / n, v = Math.max(0, s2 / n - mu * mu);
+      const exp = cups * mu;
+      const need = (exp + Z * Math.sqrt(cups) * Math.sqrt(v)) * (1 + LOSS);
+      const packs = o.cap ? Math.ceil(need / o.cap - 1e-9) : null;
+      rows.push({ key: k, name: o.name, icon: o.icon, cap: o.cap, unit: o.unit, exp, need, packs, buy: o.buy,
+        // 补货箱数：开局每种原料自带一箱，只需 1 箱（及以内）就不用补；不知道一箱几个的显示「—」
+        boxes: packs != null && o.buy ? Math.max(0, Math.ceil(packs / o.buy - 1e-9) - 1) : null });
+    });
+    rows.sort((a, b) => b.need - a.need || a.name.localeCompare(b.name));
+    return rows;
+  }
+
+  const api = { estimate, usageOf, Z, LOSS };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else root.SubwayStock = api;
+})(typeof window !== "undefined" ? window : globalThis);

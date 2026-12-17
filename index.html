@@ -190,6 +190,13 @@ mark { background: rgba(79,209,197,.25); color: var(--accent); border-radius: 3p
 .hist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
 .hist .chip { font-size: 12.5px; }
 .hist .chip i { font-style: normal; color: var(--muted); }
+.stockctl { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; }
+.stockctl input { width: 110px; font: inherit; color: var(--text); background: var(--card2); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.stocktbl { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.stocktbl th { text-align: right; color: var(--muted); font-weight: 500; padding: 4px 10px; }
+.stocktbl td { text-align: right; padding: 4px 10px; border-top: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.stocktbl th:first-child, .stocktbl td:first-child { text-align: left; }
+.stocktbl .gi { width: 22px; height: 22px; vertical-align: middle; margin-right: 6px; }
 .calc { margin-bottom: 14px; padding: 12px 14px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
 .calc .cl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; }
 .calc .cl b { color: var(--accent); font-size: 20px; }
@@ -293,6 +300,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 <script src="bar.js"></script>
 <script src="formulaview.js"></script>
 <script src="mapedit.js"></script>
+<script src="stockcalc.js"></script>
 <script>
 (function () {
   const { predict, seedOf, simulate, applyPick, setPlayers } = SubwayPredictor.createPredictor(window.SUBWAY_DATA);
@@ -390,6 +398,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     steps = newSteps || [];
     importOpen = false;
     importMsg = null;
+    stockCups = "";
     $("date").value = fmt(dt);
     if (!silent) writeHash();
     render();
@@ -428,6 +437,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
   const mapName = (p) => (p.variant ? p.level + "_" + p.variant : "");
   function exportPlan(p) {
     const o = { d: fmt(current), p: steps.join(""), n: players };
+    if (+stockCups > 0) o.c = Math.floor(+stockCups);
     const nm = mapName(p);
     if (nm) { const m = SubwayMapEdit.dump(nm); if (Object.keys(m).length) o.m = m; }
     return PLAN_TAG + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -450,6 +460,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     const nm = mapName(p2);
     if (nm) SubwayMapEdit.load(nm, o.m && typeof o.m === "object" ? o.m : {});
     select(dt, String(o.p || "").split("").filter(Boolean).map((c) => (c === "r" ? "r" : +c)));
+    if (+o.c > 0) { stockCups = String(Math.floor(+o.c)); renderStock(); }
     return null;
   }
 
@@ -517,6 +528,9 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     wantRacks = rackCount(st.ownedKeys);
     if (mapCtl) mapCtl.setRacks(wantRacks);
     const cur = incomeOf(p, st.ownedKeys);
+    fullCups = !st.finished ? { ok: false, msg: "选完 20 轮卡后可用" }
+      : cur.impossible ? { ok: false, msg: "当前卡组无法达成满额" }
+      : cur.reached ? { ok: true, cups: cur.cups, msg: "" } : { ok: false, msg: "当前卡组达不到满额" };
     const rk = (c) => '<span class="badge rk">R' + esc(c.rank) + "</span>";
     const head =
       '<h2>20 轮选卡模拟<small>每轮固定消耗 3 个随机数，所以候选是确定的；你的选择只影响后面候选池</small></h2>' +
@@ -596,6 +610,43 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       renderSim();
     });
     on("simDeck", () => copyText(st.history.map((h) => h.name).join("👉"), flash("simDeck", "复制卡组")));
+    updateStockFill();
+  }
+
+  // ---- 原料估算：杯数由用户输入；选完 20 轮卡后才能一键填入满额杯数，不会自动联动 ----
+  let stockCups = "";
+  let fullCups = { ok: false, msg: "选完 20 轮卡后可用" };
+  function updateStockFill() {
+    const b = $("stockFill");
+    if (!b) return;
+    b.disabled = !fullCups.ok;
+    b.title = fullCups.ok ? "按当前卡组和人数（" + players + " 人）填入满额所需杯数" : fullCups.msg;
+    const h = $("stockHint");
+    if (h) h.textContent = fullCups.ok ? "" : fullCups.msg;
+  }
+  function renderStockTable() {
+    const box = $("stockTable");
+    if (!box) return;
+    const c = Math.floor(+stockCups);
+    if (!(c > 0)) { box.innerHTML = '<div class="empty">输入预期杯数后显示各原料的需求量。</div>'; return; }
+    const rows = SubwayStock.estimate(get(current).menu, c);
+    const fmtq = (x) => fmtN(Math.ceil(x - 1e-9));
+    box.innerHTML = '<table class="stocktbl"><tr><th>原料</th><th>期望用量（份）</th><th>建议备货（份）</th><th>折合（整包）</th><th>补货箱数</th></tr>' +
+      rows.map((r) => "<tr><td>" + V.gi(r.icon, r.name) + esc(r.name) + "</td><td>" + fmtq(r.exp) + "</td><td><b>" + fmtq(r.need) + "</b></td><td>" + (r.packs != null ? r.packs + " " + r.unit : "—") + "</td><td>" + (r.boxes == null ? "—" : r.boxes ? "<b>" + r.boxes + "</b> 箱（每箱 " + r.buy + "）" : "不用补（自带 1 箱）") + "</td></tr>").join("") + "</table>";
+  }
+  function renderStock() {
+    const box = $("stockPanel");
+    if (!box) return;
+    box.innerHTML = '<h2>原料估算<small>' + players + " 人 · 按菜单里每款等概率点单推算</small></h2>" +
+      '<div class="stockctl"><label>预期杯数 <input id="stockCups" type="number" min="1" step="1" value="' + esc(stockCups) + '" placeholder="例如 600"></label>' +
+      '<button id="stockFill">填入满额杯数</button><span class="sub" id="stockHint"></span></div>' +
+      '<div id="stockTable"></div>' +
+      '<div class="sim-note">每杯独立、等概率点菜单里的一款（杯型各算一款），按原料算出总用量的期望和波动，建议备货 = 期望 + 1.65 倍标准差（约 95% 的情况够用），再加 10% 损耗。' +
+      "咖啡机的奶泡和牛奶共用一桶牛奶；破壁的「N 号冰」展开成成分；水、冰块、小料、糖不计。「折合」按每个容器的份数算（咖啡粉 10 份一包，瓶装 / 罐装 / 挂壁 / 上层按游戏代码默认 10 份一瓶；榨汁折回水果个数：柠檬 1、橙子 2、胡萝卜 3、黄瓜 5、苹果 4、生姜 3、西芹 8、甘蔗 10 份汁一个；芝士牛奶折成鲜牛奶 + 奶酪，一包奶酪出 10 份；茶叶一袋 200g，一个茶包 60g 冲一锅出 20 份，即每份 3g、一袋约 66.7 份；冰淇淋拆成鲜牛奶 + 鲜奶油 + 口味原料，一箱各用 1 瓶 / 1 包，出 20 份，冰淇淋机升级 + 后每箱 30 份这里没算），其余显示「—」。「补货箱数」= 折合整包数 ÷ 每箱数量（ItemConfig 的 BuyNum）向上取整，再减去开局自带的 1 箱，不够补的才算；每箱数量未知的显示「—」。</div>";
+    $("stockCups").addEventListener("input", (e) => { stockCups = e.target.value; renderStockTable(); });
+    $("stockFill").addEventListener("click", () => { if (!fullCups.ok) return; stockCups = String(fullCups.cups); $("stockCups").value = stockCups; renderStockTable(); });
+    updateStockFill();
+    renderStockTable();
   }
 
   function sameSeed(dt) {
@@ -678,6 +729,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
           '<div class="mstat"><span id="mStat"></span><label><input type="checkbox" id="mOnly"> 只看有未放置原料的</label></div>' +
           '<details class="mfields" id="mFields"><summary>详情字段</summary><div>点饮品名展开后显示的信息，取消勾选就隐藏：' + FIELDS_HTML + "</div></details>" +
           '<div id="mList">' + menuRows(p) + "</div></div></div>" : "") +
+        '<div class="panel c12" id="stockPanel"></div>' +
         '<div class="panel c5"><h2>难度词条<small>' + p.devils.length + " 条</small></h2>" + devils +
           (p.devils.length >= 2 ? '<div class="sub" style="margin-top:12px">词条 ≥ 2 条：不可保存进度</div>' : "") + "</div>" +
         '<div class="panel c7"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
@@ -697,6 +749,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 
     mountMap(p);
     renderSim();
+    renderStock();
     renderStrip();
   }
 
