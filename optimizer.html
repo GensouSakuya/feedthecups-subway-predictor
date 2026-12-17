@@ -344,7 +344,7 @@ details ul { margin: 4px 0 4px 18px; padding: 0; }
         '<div class="stat"><div class="k">事件</div><div class="v"' + tipAttr(p.event.name, p.event.info) + ">" + esc(p.event.name) + "</div></div>" +
         '<div class="stat"><div class="k">起始资金（重抽预算）</div><div class="v">' + fmtN(p.scene.funds) + "</div></div>" +
         '<div class="stat"><div class="k">重抽单价</div><div class="v"' + tipAttr("重抽费用", "第 1 次 " + fmtN(cost(1)) + "\n第 2 次 " + fmtN(cost(2)) + "\n第 3 次 " + fmtN(cost(3)) + "\n每轮清零，累计不超过起始资金") + ">" + fmtN(cost(1)) + " 起</div></div>" +
-        '<div class="stat"><div class="k">满额营业额（' + players + ' 人通关）</div><div class="v"' + tipAttr("满额所需营业额（" + players + " 人通关）", rewardTip(p.reward)) + ">" + fmtN(target) + "</div></div>" +
+        '<div class="stat"' + tipAttr("满额所需营业额（" + players + " 人通关）", rewardTip(p.reward)) + '><div class="k">满额营业额（' + players + ' 人通关）</div><div class="v">' + fmtN(target) + "</div></div>" +
         '<div class="stat"><div class="k">默认客流</div><div class="v"' + tipAttr("客流估算", p.traffic.tip) + ">等级 " + p.traffic.pv + (p.traffic.name ? " · " + p.traffic.name : "") + "</div></div>" +
         '<div class="stat"><div class="k">预计客人数</div><div class="v"' + tipAttr("客流估算", p.traffic.tip) + ">≈ " + fmtN(Math.round(p.traffic.customers)) + "</div></div>" +
         '<div class="stat"><div class="k">开局卡组到满额</div><div class="v">' + (start.impossible ? "无法达成" : start.reached ? fmtN(start.cups) + " 杯" : "3000 杯内达不到") + "</div></div>" +
