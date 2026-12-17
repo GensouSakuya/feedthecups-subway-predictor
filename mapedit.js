@@ -22,7 +22,7 @@
   const STOCK_KEY = "ftc-mapstock:";
   // 每类器具能收的原料类别（build_data.py 的 place_of）：r 瓶 / 罐 / 粉等，ic 冰淇淋口味，bm 金属啤酒桶，bs 木桶啤酒
   // t = 空桌面（每格 1 个，瓶 / 罐 / 粉和啤酒桶都行；冰淇淋口味要进机器）
-  const ACCEPT = { r: ["r"], ic: ["ic"], bm: ["bm"], bs: ["bm", "bs"], t: ["r", "bm", "bs"] };
+  const ACCEPT = { r: ["r"], ic: ["ic"], bm: ["bm"], bs: ["bm", "bs"], t: ["r", "bm", "bs", "f"] };
   const CSS = ".dslot{cursor:pointer}.dslot .dc{fill:rgba(15,20,32,.72);stroke:#c3cce0;stroke-width:1.5;stroke-dasharray:4 3}" +
     ".dslot.on .dc{stroke-dasharray:none;fill:rgba(255,255,255,.9);stroke:#4a5163}.dbg{fill:rgba(20,26,40,.55);stroke:#2c3550;stroke-width:1.5}" +
     ".dslot img{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}.dslot img.crop-top,.dslot img.crop-bot{object-fit:cover;height:auto;width:100%}.dslot .ic{width:100%;height:100%;display:flex;align-items:center;justify-content:center}.dslot img.sy-chocolate{aspect-ratio:36/28}.dslot img.sy-caramel{aspect-ratio:32/29}.dslot img.sy-caramel.crop-bot{aspect-ratio:32/27}" +
@@ -36,7 +36,9 @@
     // 空桌面：平时完全不显示（也不挡着器具），拖原料时才出现；放了原料的才响应点击
     ".dev[data-dk=t] .dbg{display:none}.dev[data-dk=t] .dhit{pointer-events:none}.dev[data-dk=t] .dslot{pointer-events:none}.dev[data-dk=t] .dslot.on{pointer-events:all}" +
     ".dev[data-dk=t] .dslot:not(.on) .dc{opacity:0}.mdrag .dev[data-dk=t] .dhit{pointer-events:all}.mdrag .dev[data-dk=t] .dslot{pointer-events:all}.mdrag .dev[data-dk=t] .dslot:not(.on) .dc{opacity:.85}" +
-    ".dev[data-dk=t] .dslot.tgt .dc{opacity:1}";
+    ".dev[data-dk=t] .dslot.tgt .dc{opacity:1}" +
+    // 地面 / 出餐台的落点只收手挤水果：拖别的原料时不显示、不接
+    ".mdrag:not(.mdf) .dev[data-acc][data-dk=t] .dslot:not(.on) .dc{opacity:0}.mdrag:not(.mdf) .dev[data-acc][data-dk=t] .dhit,.mdrag:not(.mdf) .dev[data-acc][data-dk=t] .dslot:not(.on){pointer-events:none}";
 
   function load(name) {
     return new Promise((resolve, reject) => {
@@ -129,7 +131,7 @@
       gm.cells.forEach((c, i) => { h += '<g class="dslot" data-i="' + i + '"><rect class="dc" x="' + (cx + c[0]) + '" y="' + (cy + c[1]) + '" width="' + c[2] + '" height="' + c[3] + '" rx="5"/><g class="sc"></g></g>'; });
       g.innerHTML = h;
       const cells = Array.from(g.querySelectorAll(".dslot")).map((el, i) => ({ g: el, sc: el.querySelector(".sc"), box: [cx + gm.cells[i][0], cy + gm.cells[i][1], gm.cells[i][2], gm.cells[i][3]] }));
-      const d = { g, kind, n, uid, name: g.dataset.dn || "", cells };
+      const d = { g, kind, n, uid, name: g.dataset.dn || "", acc: g.dataset.acc || "", cells };
       devs.set(uid, d);
       renderDev(d);
       return d;
@@ -165,7 +167,9 @@
       const it = items[key];
       if (!it) return "没有这个原料的信息";
       if (!it.pl) return "「" + it.name + "」" + (it.why || "不能放进器具");
-      if (!ACCEPT[d.kind].includes(it.pl)) {
+      if (it.pl === "f" && !ACCEPT[d.kind].includes("f")) return "手挤水果要放在地面、工作台或点单台上，不能放进" + d.name;
+      if (d.acc ? d.acc !== it.pl : !ACCEPT[d.kind].includes(it.pl)) {
+        if (d.acc) return d.name + "只能放手挤水果（橙子、柠檬）";
         if (d.kind === "r" || d.kind === "t") return it.pl === "ic" ? "冰淇淋口味要放进冰淇淋机" : "啤酒要放进啤酒机或啤酒架";
         if (d.kind === "ic") return d.name + "只能放冰淇淋口味";
         if (d.kind === "bm") return it.pl === "bs" ? "啤酒机只收小麦、IPA、世涛，「" + it.name + "」请放啤酒架" : d.name + "只能放啤酒桶";
@@ -535,7 +539,7 @@
     return {
       setRacks,
       setItems(o) { items = o || {}; renderAll(); },
-      setDragging(on) { svg.classList.toggle("mdrag", !!on); }, // 正在从菜单拖原料：显示空桌面的落点
+      setDragging(on) { svg.classList.toggle("mdrag", !!on); const it = on && items[root.SubwayMapEdit.dragging]; svg.classList.toggle("mdf", !!(it && it.pl === "f")); }, // 正在从菜单拖原料：显示空桌面的落点
       highlight,
       placed,
       clearStock() { stock = {}; try { localStorage.removeItem(STOCK_KEY + name); } catch (e) { /* 忽略 */ } renderAll(); if (onChange) onChange(moved(), 0); },
