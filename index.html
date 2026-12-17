@@ -251,8 +251,11 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     <button id="next" title="后一天">▶</button>
     <button id="today">今天 (UTC)</button>
     <span class="grow"></span>
+    <button id="planOut" title="把日期、人数、选卡过程和地图布局（器具 / 增高架 / 原料摆放）导出成一串文字">导出方案</button>
+    <button id="planIn" title="粘贴导出的方案串，还原日期、选卡和地图布局">导入方案</button>
     <span class="seed" id="seedInfo"></span>
   </div>
+  <div class="calc imp" id="planBox" hidden></div>
 
   <div id="main"></div>
 
@@ -420,6 +423,36 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     return { steps: out, rerolls, count: names.length };
   }
 
+  // ---- 方案导出 / 导入：日期 + 人数 + 选卡过程 + 地图布局 → 一串文字 ----
+  const PLAN_TAG = "FTC1:";
+  const mapName = (p) => (p.variant ? p.level + "_" + p.variant : "");
+  function exportPlan(p) {
+    const o = { d: fmt(current), p: steps.join(""), n: players };
+    const nm = mapName(p);
+    if (nm) { const m = SubwayMapEdit.dump(nm); if (Object.keys(m).length) o.m = m; }
+    return PLAN_TAG + btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+  // 成功返回 null，失败返回错误文字
+  function importPlan(text) {
+    const s = String(text || "").replace(/\s+/g, "");
+    const at = s.indexOf(PLAN_TAG);
+    if (at < 0) return "不是方案串（应以 " + PLAN_TAG + " 开头）";
+    let o;
+    try {
+      const b = s.slice(at + PLAN_TAG.length).replace(/-/g, "+").replace(/_/g, "/");
+      o = JSON.parse(decodeURIComponent(escape(atob(b + "=".repeat((4 - (b.length % 4)) % 4)))));
+    } catch (e) { return "方案串损坏，无法解析"; }
+    const dt = o && typeof o.d === "string" ? parse(o.d) : null;
+    if (!dt || !/^[012r]*$/.test(String(o.p == null ? "" : o.p)) || ![1, 2, 3, 4].includes(+o.n)) return "方案串内容不完整";
+    players = +o.n;
+    applyPlayers();
+    const p2 = get(dt);
+    const nm = mapName(p2);
+    if (nm) SubwayMapEdit.load(nm, o.m && typeof o.m === "object" ? o.m : {});
+    select(dt, String(o.p || "").split("").filter(Boolean).map((c) => (c === "r" ? "r" : +c)));
+    return null;
+  }
+
   const incomeOf = (p, keys) => simulateIncome(p, keys, { players });
   const rewardTitle = () => "满额所需营业额（" + players + " 人通关）";
   function cupsText(r) {
@@ -529,9 +562,9 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 
     const imp = importOpen || importMsg
       ? '<div class="calc imp">' +
-        (importOpen ? '<textarea id="impText" placeholder="粘贴卡组，例如：营业执照👉饥饿营销👉气球"></textarea>' +
+        (importOpen ? '<textarea id="impText" placeholder="' + "粘贴卡组，例如：营业执照👉饥饿营销👉气球" + '"></textarea>' +
           '<div class="btns"><button id="impGo" class="primary">导入</button><button id="impCancel">取消</button>' +
-          '<span class="msg">按名字逐轮还原；候选里没有时会自动重抽（花起始资金）直到出现。会替换当前已选的卡。</span></div>' : "") +
+          '<span class="msg">' + "按名字逐轮还原；候选里没有时会自动重抽（花起始资金）直到出现。会替换当前已选的卡。" + "</span></div>" : "") +
         (importMsg ? '<div class="msg ' + (importMsg.ok ? "ok" : "err") + '">' + esc(importMsg.text) + "</div>" : "") +
         "</div>" : "";
     importMsg = null;
@@ -551,7 +584,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       setTimeout(() => { const x = $(id); if (x) x.textContent = label; }, 1500);
     };
     on("simCopy", () => copyText(location.href.split("#")[0] + "#" + hashOf(), flash("simCopy", "复制方案链接")));
-    on("simImport", () => { importOpen = !importOpen; renderSim(); const t = $("impText"); if (t) t.focus(); });
+    on("simImport", () => { importOpen = importOpen === "deck" ? false : "deck"; renderSim(); const t = $("impText"); if (t) t.focus(); });
     on("impCancel", () => { importOpen = false; renderSim(); });
     on("impGo", () => {
       const r = importDeck(p, $("impText").value);
@@ -859,6 +892,27 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 
   // ---- 事件 ----
   $("date").addEventListener("change", (e) => { const dt = parse(e.target.value); if (dt) select(dt); });
+  function planBox(open, msg) {
+    const b = $("planBox");
+    b.hidden = !(open || msg);
+    b.innerHTML = (open ? '<textarea id="planText" placeholder="粘贴导出的方案串（FTC1:…）"></textarea>' +
+      '<div class="btns"><button id="planGo" class="primary">导入</button><button id="planCancel">取消</button>' +
+      '<span class="msg">会切换到方案里的日期和人数，替换当前选的卡，并覆盖那张地图的本机布局。</span></div>' : "") +
+      (msg ? '<div class="msg ' + (msg.ok ? "ok" : "err") + '">' + esc(msg.text) + "</div>" : "");
+    if (open) {
+      $("planText").focus();
+      $("planCancel").addEventListener("click", () => planBox(false));
+      $("planGo").addEventListener("click", () => {
+        const e = importPlan($("planText").value);
+        planBox(!!e, e ? { ok: false, text: e } : { ok: true, text: "方案已导入" });
+      });
+    }
+  }
+  $("planIn").addEventListener("click", () => planBox($("planBox").hidden || !$("planText")));
+  $("planOut").addEventListener("click", () => copyText(exportPlan(get(current)), () => {
+    const b = $("planOut"); b.textContent = "已复制 ✓";
+    setTimeout(() => { b.textContent = "导出方案"; }, 1500);
+  }));
   $("prev").addEventListener("click", () => select(addDays(current, -1)));
   $("next").addEventListener("click", () => select(addDays(current, 1)));
   $("today").addEventListener("click", () => {

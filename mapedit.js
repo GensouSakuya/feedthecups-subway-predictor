@@ -557,7 +557,27 @@
     };
   }
 
-  const api = { mount };
+  // 导出 / 导入某张地图的全部本机存档（器具位置、增高架位置、原料摆放），用于方案分享
+  const STORES = [["l", KEY], ["r", "ftc-maprack:"], ["s", STOCK_KEY]];
+  function dump(name) {
+    const o = {};
+    try {
+      STORES.forEach(([k, pre]) => { const v = localStorage.getItem(pre + name); if (v) o[k] = JSON.parse(v); });
+    } catch (e) { /* 忽略 */ }
+    return o;
+  }
+  // 写回存档；调用方随后重新 mount 即可还原（o 为空 = 清掉这张地图的布局）
+  function loadState(name, o) {
+    o = o || {};
+    try {
+      STORES.forEach(([k, pre]) => {
+        if (o[k] && typeof o[k] === "object") localStorage.setItem(pre + name, JSON.stringify(o[k]));
+        else localStorage.removeItem(pre + name);
+      });
+    } catch (e) { /* 忽略 */ }
+  }
+
+  const api = { mount, dump, load: loadState };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SubwayMapEdit = api;
 })(typeof window !== "undefined" ? window : globalThis);
