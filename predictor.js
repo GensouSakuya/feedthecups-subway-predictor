@@ -501,7 +501,11 @@
       let totalRerolls = 0;
       const budget = pred.scene.funds;
       const nextCost = () => Math.trunc((rerolls + 1) * 0.03 * (budget + 1000));
+      // 本轮里每张卡第几次出现在候选里（含首抽和重抽），选中时记入 history.nth
+      let seen = {};
+      const see = (cs) => { for (const k of new Set(cs.map((e) => e.key))) seen[k] = (seen[k] || 0) + 1; };
       let cands = drawThree(rewardPool(owned, pred.level), rng);
+      see(cands);
       for (const t of steps) {
         if (round >= GIFT_ROUNDS) break;
         if (t === "r") {
@@ -511,20 +515,23 @@
           rerolls++;
           totalRerolls++;
           cands = drawThree(rewardPool(owned, pred.level), rng);
+          see(cands);
         } else {
           const e = cands[t];
           if (!e) break;
-          history.push(Object.assign(cardView(e), { round: round + 1, rerolls }));
+          history.push(Object.assign(cardView(e), { round: round + 1, rerolls, nth: seen[e.key] || 1 }));
           owned = applyPick(owned, e.key);
           round++;
           rerolls = 0;
-          if (round < GIFT_ROUNDS) cands = drawThree(rewardPool(owned, pred.level), rng);
+          seen = {};
+          if (round < GIFT_ROUNDS) { cands = drawThree(rewardPool(owned, pred.level), rng); see(cands); }
           else cands = [];
         }
       }
       const finished = round >= GIFT_ROUNDS;
       const view = cands.map((e) => {
         const view1 = cardView(e);
+        view1.nth = seen[e.key] || 1;
         if (!finished) {
           // 预览：选它之后下一轮会出现什么
           const r2 = rng.clone();

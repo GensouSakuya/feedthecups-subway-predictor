@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>地铁挑战预测 · Feed The Cups</title>
 <link rel="stylesheet" href="formula.css">
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
 <style>
 :root {
   --bg: #0f1420;
@@ -406,7 +408,10 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
 
   // 把「{卡1}👉{卡2}👉…」按名字逐轮还原成选卡步骤；候选里没有就重抽，直到出现或资金不够
   function importDeck(p, text) {
-    const names = text.split(/👉|→|->|>|,|，|、|\n/).map((x) => x.replace(/[{}「」"'\s]/g, "")).filter(Boolean);
+    // 卡名后的数字 n 表示选的是本轮第 n 次出现的那张（如「透心凉2」）
+    const items = text.split(/👉|→|->|>|,|，|、|\n/).map((x) => x.replace(/[{}「」"'\s]/g, "")).filter(Boolean)
+      .map((x) => { const m = x.match(/^(.*?)(\d+)$/); return m && m[1] ? { name: m[1], nth: +m[2] } : { name: x, nth: 1 }; });
+    const names = items.map((x) => x.name);
     if (!names.length) return { steps: [], error: "没有识别到卡名" };
     const out = [];
     let rerolls = 0;
@@ -415,11 +420,13 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       if (st.finished) return { steps: out, rerolls, error: "超过 20 张，多出的 " + (names.length - i) + " 张已忽略" };
       const base = out.length;
       const tryOut = out.slice();
-      let idx = st.cands.findIndex((c) => c.name === names[i]);
+      const want = items[i].nth;
+      const find = () => st.cands.findIndex((c) => c.name === names[i] && c.nth === want);
+      let idx = find();
       while (idx < 0 && st.canReroll && tryOut.length - base < 300) {
         tryOut.push("r");
         st = simulate(p, tryOut);
-        idx = st.cands.findIndex((c) => c.name === names[i]);
+        idx = find();
       }
       if (idx < 0) {
         const known = p.finalCards.some((c) => c.name === names[i]) || window.SUBWAY_DATA.cards.some((c) => c.name === names[i]);
@@ -609,7 +616,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
       importMsg = r.error ? { ok: false, text: r.error } : { ok: true, text: "已导入 " + r.count + " 张" + (r.rerolls ? "，其中重抽 " + r.rerolls + " 次" : "") };
       renderSim();
     });
-    on("simDeck", () => copyText(st.history.map((h) => h.name).join("👉"), flash("simDeck", "复制卡组")));
+    on("simDeck", () => copyText(st.history.map((h) => h.name + (h.nth > 1 ? h.nth : "")).join("👉"), flash("simDeck", "复制卡组")));
     updateStockFill();
   }
 
