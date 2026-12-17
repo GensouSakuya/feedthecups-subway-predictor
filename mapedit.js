@@ -338,15 +338,29 @@
       units.forEach((u) => place(u, +u.dataset.ox, +u.dataset.oy));
       at.clear();
       units.forEach((u) => at.set(cellOf(u), u));
+      // 存档记的是最终位置（可能是多个器具轮换的环），不能逐条按「空格 / 互换」处理：先整体算出最终落点，再一次摆好
+      const target = new Map(); // unit -> [cx, cy]
+      const used = new Set();
       for (const [ox, oy, cx, cy] of list) {
         const u = units.find((x) => +x.dataset.ox === ox && +x.dataset.oy === oy);
-        if (!u || !canDrop(u, cx, cy)) continue;
-        const other = at.get(cx + "," + cy);
-        if (other && other !== u) continue; // 存档里的互换已经由另一条记录处理
-        at.delete(cellOf(u));
-        place(u, cx, cy);
-        at.set(cx + "," + cy, u);
+        const key = cx + "," + cy;
+        if (!u || target.has(u) || used.has(key) || !isBench(key)) continue;
+        target.set(u, [cx, cy]);
+        used.add(key);
       }
+      // 没动的器具占着自己的原位，和别人的落点冲突就放弃那条记录
+      for (const u of units) {
+        if (target.has(u)) continue;
+        const key = cellOf(u);
+        if (used.has(key)) {
+          const t = [...target].find(([, c]) => c[0] + "," + c[1] === key);
+          if (t) { target.delete(t[0]); used.delete(key); }
+        }
+        used.add(key);
+      }
+      at.clear();
+      target.forEach((c, u) => place(u, c[0], c[1]));
+      units.forEach((u) => at.set(cellOf(u), u));
     }
     try {
       const saved = JSON.parse(localStorage.getItem(KEY + name) || "[]");
