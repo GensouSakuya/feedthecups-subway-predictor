@@ -1,1 +1,11 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -60 100 120"><title>茶桶架</title><g transform="translate(-50 -50)"><rect x="8" y="50" width="84" height="8" rx="3" fill="#8d6a33"/><g fill="#6fae7f" stroke="#2f5a3b" stroke-width="2"><rect x="12" y="14" width="22" height="38" rx="5"/><rect x="39" y="14" width="22" height="38" rx="5"/><rect x="66" y="14" width="22" height="38" rx="5"/></g><g fill="#2f5a3b"><circle cx="23" cy="44" r="3"/><circle cx="50" cy="44" r="3"/><circle cx="77" cy="44" r="3"/></g></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-50 -60 100 120"><title>茶桶架</title><g transform="translate(-50 -50)">
+<!-- 木架：台面 + 前档 + 两条腿（参考游戏 item_barrel_shelf） -->
+<g fill="#5e4320" stroke="#3b2a14" stroke-width="1.5"><rect x="12" y="68" width="7" height="26" rx="1.5"/><rect x="81" y="68" width="7" height="26" rx="1.5"/></g>
+<rect x="5" y="52" width="90" height="16" rx="3" fill="#e2b979" stroke="#5e4320" stroke-width="2"/>
+<rect x="9" y="68" width="82" height="9" rx="2" fill="#c8964f" stroke="#5e4320" stroke-width="2"/>
+<rect x="9" y="54" width="82" height="3" rx="1.5" fill="#fff" opacity=".45"/>
+<!-- 两个保温茶桶：不锈钢箍 + 青灰桶身 + 龙头 -->
+<g stroke="#3c4350" stroke-width="1.8">
+<g><rect x="11" y="10" width="34" height="46" rx="5" fill="#8fb1b3"/><rect x="11" y="10" width="34" height="5" fill="#cfd5df"/><rect x="11" y="49" width="34" height="5" fill="#cfd5df"/><ellipse cx="28" cy="10" rx="17" ry="5.5" fill="#dfe4ec"/><ellipse cx="28" cy="10" rx="12" ry="3.5" fill="#5b7a7c"/><rect x="15" y="19" width="4" height="26" rx="2" fill="#fff" opacity=".45" stroke="none"/><rect x="25" y="46" width="6" height="9" rx="1.5" fill="#4a5163"/></g>
+<g><rect x="55" y="10" width="34" height="46" rx="5" fill="#8fb1b3"/><rect x="55" y="10" width="34" height="5" fill="#cfd5df"/><rect x="55" y="49" width="34" height="5" fill="#cfd5df"/><ellipse cx="72" cy="10" rx="17" ry="5.5" fill="#dfe4ec"/><ellipse cx="72" cy="10" rx="12" ry="3.5" fill="#5b7a7c"/><rect x="59" y="19" width="4" height="26" rx="2" fill="#fff" opacity=".45" stroke="none"/><rect x="69" y="46" width="6" height="9" rx="1.5" fill="#4a5163"/></g>
+</g></g></svg>

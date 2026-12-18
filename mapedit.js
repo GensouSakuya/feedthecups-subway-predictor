@@ -23,6 +23,11 @@
   // 每类器具能收的原料类别（build_data.py 的 place_of）：r 瓶 / 罐 / 粉等，ic 冰淇淋口味，bm 金属啤酒桶，bs 木桶啤酒
   // t = 空桌面（每格 1 个，瓶 / 罐 / 粉和啤酒桶都行；冰淇淋口味要进机器）
   const ACCEPT = { r: ["r"], ic: ["ic"], bm: ["bm"], bs: ["bm", "bs"], t: ["r", "bm", "bs", "f"] };
+  // 按原料名限定的器具：tb 茶桶架（茶叶 / 茶包，即茶水）、pm 软饮调和机（汽水：气泡水、可乐）
+  const KEYED = {
+    tb: { ok: (k) => /^tealeaf_/.test(k) || /茶包$/.test(k), msg: "茶桶架只能放茶水（茶叶 / 茶包）" },
+    pm: { ok: (k) => k === "气泡水" || k === "可乐", msg: "软饮调和机只能放汽水（气泡水、可乐）" },
+  };
   const CSS = ".dslot{cursor:pointer}.dslot .dc{fill:rgba(15,20,32,.72);stroke:#c3cce0;stroke-width:1.5;stroke-dasharray:4 3}" +
     ".dslot.on .dc{stroke-dasharray:none;fill:rgba(255,255,255,.9);stroke:#4a5163}.dbg{fill:rgba(20,26,40,.55);stroke:#2c3550;stroke-width:1.5}" +
     ".dslot img{width:100%;height:100%;display:block;object-fit:contain;pointer-events:none}.dslot img.crop-top,.dslot img.crop-bot{object-fit:cover;height:auto;width:100%}.dslot .ic{width:100%;height:100%;display:flex;align-items:center;justify-content:center}.dslot img.sy-chocolate{aspect-ratio:36/28}.dslot img.sy-caramel{aspect-ratio:32/29}.dslot img.sy-caramel.crop-bot{aspect-ratio:32/27}" +
@@ -57,6 +62,7 @@
    * 返回 { reset() }；加载失败时返回的 promise 会 reject。
    */
   async function mount(box, name, onChange, opts) {
+    const sk = (opts && opts.saveKey) || name; // 存档键：页面传日期，布局按日期存
     const text = await load(name);
     box.innerHTML = text;
     const svg = box.querySelector("svg");
@@ -100,7 +106,7 @@
     // ---- 器具槽位：原料记在器具上（uid 取器具最初所在的格子，拖到别处 uid 不变）----
     const devs = new Map(); // uid -> { g, kind, n, name, cells: [{g, sc}] }
     let stock = {};
-    try { stock = JSON.parse(localStorage.getItem(STOCK_KEY + name) || "{}") || {}; } catch (e) { stock = {}; }
+    try { stock = JSON.parse(localStorage.getItem(STOCK_KEY + sk) || "{}") || {}; } catch (e) { stock = {}; }
     const NS_ = "http://www.w3.org/2000/svg";
     const placedCount = () => placed().size;
     function placed() {
@@ -111,13 +117,14 @@
     function saveStock() {
       const o = {};
       Object.keys(stock).forEach((u) => { if ((stock[u] || []).some(Boolean)) o[u] = stock[u]; });
-      try { if (Object.keys(o).length) localStorage.setItem(STOCK_KEY + name, JSON.stringify(o)); else localStorage.removeItem(STOCK_KEY + name); } catch (e) { /* 忽略 */ }
+      try { if (Object.keys(o).length) localStorage.setItem(STOCK_KEY + sk, JSON.stringify(o)); else localStorage.removeItem(STOCK_KEY + sk); } catch (e) { /* 忽略 */ }
     }
     // 槽位排布（相对器具中心）：啤酒机 1×3，其余 2×2
     function geom(kind, n) {
       const c = kind === "r" ? 34 : 44, gap = kind === "r" ? 4 : 6, pad = 5;
       const cells = [];
       if (n === 1) return { cells: [[-20, -20, 40, 40]], bg: [-23, -23, 46, 46] };
+      if (n === 2) { const w = 2 * c + gap; return { cells: [[-c - gap / 2, -c / 2, c, c], [gap / 2, -c / 2, c, c]], bg: [-w / 2 - pad, -c / 2 - pad, w + 2 * pad, c + 2 * pad] }; }
       if (n === 3) { for (let i = 0; i < 3; i++) cells.push([-(1.5 * c + gap) + i * (c + gap), -c / 2, c, c]); return { cells, bg: [-(1.5 * c + gap) - pad, -c / 2 - pad, 3 * c + 2 * gap + 2 * pad, c + 2 * pad] }; }
       for (let i = 0; i < n; i++) cells.push([(i % 2 ? gap / 2 : -c - gap / 2), (i >> 1 ? gap / 2 : -c - gap / 2), c, c]);
       return { cells, bg: [-c - gap / 2 - pad, -c - gap / 2 - pad, 2 * c + gap + 2 * pad, 2 * c + gap + 2 * pad] };
@@ -167,6 +174,7 @@
       const it = items[key];
       if (!it) return "没有这个原料的信息";
       if (!it.pl) return "「" + it.name + "」" + (it.why || "不能放进器具");
+      if (KEYED[d.kind]) return KEYED[d.kind].ok(key) ? "" : KEYED[d.kind].msg;
       if (it.pl === "f" && !ACCEPT[d.kind].includes("f")) return "手挤水果要放在地面、工作台或点单台上，不能放进" + d.name;
       if (d.acc ? d.acc !== it.pl : !ACCEPT[d.kind].includes(it.pl)) {
         if (d.acc) return d.name + "只能放手挤水果（橙子、柠檬）";
@@ -285,10 +293,10 @@
     const save = () => {
       const m = units.filter((u) => u.dataset.cx !== u.dataset.ox || u.dataset.cy !== u.dataset.oy)
         .map((u) => [+u.dataset.ox, +u.dataset.oy, +u.dataset.cx, +u.dataset.cy]);
-      try { if (m.length) localStorage.setItem(KEY + name, JSON.stringify(m)); else localStorage.removeItem(KEY + name); } catch (e) { /* 存不了就算了 */ }
+      try { if (m.length) localStorage.setItem(KEY + sk, JSON.stringify(m)); else localStorage.removeItem(KEY + sk); } catch (e) { /* 存不了就算了 */ }
       try {
-        if (racks.some(rackMoved)) localStorage.setItem(RACK_KEY + name, JSON.stringify(racks.map((u) => [+u.dataset.cx, +u.dataset.cy])));
-        else localStorage.removeItem(RACK_KEY + name);
+        if (racks.some(rackMoved)) localStorage.setItem(RACK_KEY + sk, JSON.stringify(racks.map((u) => [+u.dataset.cx, +u.dataset.cy])));
+        else localStorage.removeItem(RACK_KEY + sk);
       } catch (e) { /* 忽略 */ }
       saveStock();
       syncTops();
@@ -363,7 +371,7 @@
       units.forEach((u) => at.set(cellOf(u), u));
     }
     try {
-      const saved = JSON.parse(localStorage.getItem(KEY + name) || "[]");
+      const saved = JSON.parse(localStorage.getItem(KEY + sk) || "[]");
       if (saved.length) apply(saved);
     } catch (e) { /* 坏存档忽略 */ }
     if (onChange) onChange(moved(), placedCount());
@@ -392,7 +400,7 @@
     }
     function setRacks(n) {
       let saved = [];
-      try { saved = JSON.parse(localStorage.getItem(RACK_KEY + name) || "[]"); } catch (e) { /* 忽略 */ }
+      try { saved = JSON.parse(localStorage.getItem(RACK_KEY + sk) || "[]"); } catch (e) { /* 忽略 */ }
       while (racks.length > n) {
         const g = racks.pop();
         rackAt.delete(g.dataset.cx + "," + g.dataset.cy);
@@ -556,14 +564,14 @@
       setDragging(on) { svg.classList.toggle("mdrag", !!on); const it = on && items[root.SubwayMapEdit.dragging]; svg.classList.toggle("mdf", !!(it && it.pl === "f")); }, // 正在从菜单拖原料：显示空桌面的落点
       highlight,
       placed,
-      clearStock() { stock = {}; try { localStorage.removeItem(STOCK_KEY + name); } catch (e) { /* 忽略 */ } renderAll(); if (onChange) onChange(moved(), 0); },
+      clearStock() { stock = {}; try { localStorage.removeItem(STOCK_KEY + sk); } catch (e) { /* 忽略 */ } renderAll(); if (onChange) onChange(moved(), 0); },
       reset() {
         stock = {};
         renderAll();
         apply([]);
         const n = racks.length;
         setRacks(0);
-        try { localStorage.removeItem(KEY + name); localStorage.removeItem(RACK_KEY + name); localStorage.removeItem(STOCK_KEY + name); } catch (e) { /* 忽略 */ }
+        try { localStorage.removeItem(KEY + sk); localStorage.removeItem(RACK_KEY + sk); localStorage.removeItem(STOCK_KEY + sk); } catch (e) { /* 忽略 */ }
         setRacks(n);
         syncTops();
         if (onChange) onChange(0, 0);

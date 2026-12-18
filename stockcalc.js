@@ -14,6 +14,17 @@
     甘蔗汁: ["甘蔗", 10, "", 5], 西芹汁: ["西芹", 8, "", 10], 苹果汁: ["苹果", 4, "", 12], 生姜汁: ["生姜", 3, "", 20] }; // 第 4 项：一箱几个（ItemConfig 的 BuyNum）
   const CREAM = { key: "ice_cream", name: "鲜奶油", icon: "Icon_liquid_bottle_cream", cap: 10, buy: 4 };
   const BATCH = 20; // 一箱冰淇淋出几份（IceCreamBox.gd 的 ItemMax；冰淇淋机升级 + 后是 30，这里按基础 20）
+  // 汽水：汽水壶（PopCap.gd CHECK_DIC）按「水 : 浓缩原浆」份数配比出成品，成品总份数 = 水 + 各原浆之和；
+  // 一瓶原浆 10 份（Bottle.gd 默认 Liquid_Count），一箱 4 瓶（ItemConfig BuyNum）。每份成品用掉 原浆份数 / 总份数 份原浆。水不计。
+  const POP = { pop_cola: "可乐浓缩原浆", pop_lime: "青柠浓缩原浆", pop_blueorange: "蓝柑浓缩原浆", pop_mint: "薄荷浓缩原浆", pop_lychee: "荔枝浓缩原浆" };
+  const SODA = {
+    可乐: { water: 5, pop_cola: 1 }, 柠汽: { water: 4, pop_lime: 1 }, 蓝汽: { water: 3, pop_blueorange: 1 }, 薄汽: { water: 2, pop_mint: 1 }, 荔汽: { water: 1, pop_lychee: 1 },
+    柠可: { water: 5, pop_cola: 1, pop_lime: 1 }, 炸弹: { water: 2, pop_cola: 1, pop_lime: 3 }, 薄可: { water: 5, pop_cola: 2, pop_mint: 1 },
+    醒脑: { water: 3, pop_cola: 1, pop_mint: 2 }, 蓝可: { water: 6, pop_cola: 1, pop_blueorange: 1 }, 变异: { water: 3, pop_cola: 1, pop_blueorange: 3 },
+    荔可: { water: 4, pop_cola: 2, pop_lychee: 1 }, 爱恋: { water: 3, pop_cola: 2, pop_lychee: 3 }, 青柠蓝柑: { water: 2, pop_blueorange: 1, pop_lime: 1 },
+    薄荷青柠: { water: 2, pop_mint: 1, pop_lime: 2 }, 荔枝蓝柑: { water: 3, pop_lychee: 3, pop_blueorange: 2 }, 薄荷荔枝: { water: 2, pop_mint: 2, pop_lychee: 3 },
+  };
+  const SAUCE = { 挂壁焦糖: ["挂壁焦糖", "焦糖酱"], 上层焦糖: ["挂壁焦糖", "焦糖酱"], 挂壁巧克力: ["挂壁巧克力", "巧克力酱"], 上层巧克力: ["挂壁巧克力", "巧克力酱"] };
   const mix = () => ((typeof window !== "undefined" && window.SUBWAY_DATA) || root.SUBWAY_DATA || {}).iceMix || {};
   const MILK = { key: "ice_milk", name: "鲜牛奶", icon: "Icon_liquid_bottle_milk", cap: 10, buy: 4 };
 
@@ -21,6 +32,7 @@
   function usageOf(f) {
     const out = new Map();
     const add = (key, name, icon, cap, num, unit, buy) => {
+      if (SAUCE[key]) { name = SAUCE[key][1]; key = SAUCE[key][0]; } // 挂壁 / 上层的焦糖、巧克力是同一种酱，买的都是「焦糖酱 / 巧克力酱」
       if (!key || SKIP.has(key) || SKIP.has(name) || !(num > 0)) return;
       const o = out.get(key) || { key, name, icon: icon || "", cap: cap || 0, buy: buy || 0, num: 0, unit: unit || (key === "coffeemaker_coffee" ? "包" : key.startsWith("tealeaf_") ? "袋" : "瓶") };
       o.num += num;
@@ -34,6 +46,10 @@
         add(MILK.key, MILK.name, MILK.icon, MILK.cap, i.num * MILK.cap / BATCH, "", MILK.buy);
         add(CREAM.key, CREAM.name, CREAM.icon, CREAM.cap, i.num * CREAM.cap / BATCH, "", CREAM.buy);
         add(m.key, m.name, "", m.cap, i.num * m.cap / BATCH, m.cap > 1 ? "瓶" : "包", m.buy);
+      }
+      else if (SODA[i.key]) {
+        const r = SODA[i.key], tot = Object.keys(r).reduce((a, k) => a + r[k], 0);
+        Object.keys(r).forEach((k) => { if (k !== "water") add(k, POP[k], "", 10, i.num * r[k] / tot, "瓶", 4); });
       }
       else if (i.key === "coffeemaker_milkfoam") add(MILK.key, MILK.name, MILK.icon, MILK.cap, i.num, "", MILK.buy);
       else if (JUICE[i.key]) { const j = JUICE[i.key]; add("n:" + j[0], j[0], j[2], 1, i.num / j[1], "个", j[3]); }
