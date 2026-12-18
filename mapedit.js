@@ -22,11 +22,12 @@
   const STOCK_KEY = "ftc-mapstock:";
   // 每类器具能收的原料类别（build_data.py 的 place_of）：r 瓶 / 罐 / 粉等，ic 冰淇淋口味，bm 金属啤酒桶，bs 木桶啤酒
   // t = 空桌面（每格 1 个，瓶 / 罐 / 粉和啤酒桶都行；冰淇淋口味要进机器）
-  const ACCEPT = { r: ["r"], ic: ["ic"], bm: ["bm"], bs: ["bm", "bs"], t: ["r", "bm", "bs", "f"] };
+  const ACCEPT = { r: ["r"], rw: ["r"], ic: ["ic"], bm: ["bm"], bs: ["bm", "bs"], t: ["r", "bm", "bs", "f"] };
   // 按原料名限定的器具：tb 茶桶架（茶叶 / 茶包，即茶水）、pm 软饮调和机（汽水：气泡水、可乐）
+  const POP_MIX = new Set(["柠汽", "蓝汽", "薄汽", "荔汽", "柠可", "炸弹", "薄可", "醒脑", "蓝可", "变异", "荔可", "爱恋", "青柠蓝柑", "薄荷青柠", "荔枝蓝柑", "薄荷荔枝"]);
   const KEYED = {
     tb: { ok: (k) => /^tealeaf_/.test(k) || /茶包$/.test(k), msg: "茶桶架只能放茶水（茶叶 / 茶包）" },
-    pm: { ok: (k) => k === "气泡水" || k === "可乐", msg: "软饮调和机只能放汽水（气泡水、可乐）" },
+    pm: { ok: (k) => k === "气泡水" || k === "可乐" || POP_MIX.has(k), msg: "软饮调和机只能放汽水" },
   };
   const CSS = ".dslot{cursor:pointer}.dslot .dc{fill:rgba(15,20,32,.72);stroke:#c3cce0;stroke-width:1.5;stroke-dasharray:4 3}" +
     ".dslot.on .dc{stroke-dasharray:none;fill:rgba(255,255,255,.9);stroke:#4a5163}.dbg{fill:rgba(20,26,40,.55);stroke:#2c3550;stroke-width:1.5}" +
@@ -123,6 +124,8 @@
     function geom(kind, n) {
       const c = kind === "r" ? 34 : 44, gap = kind === "r" ? 4 : 6, pad = 5;
       const cells = [];
+      // 红酒柜（Shelf_OnTable.gd Obj_A/B/X/Y）：上下两层，每层左右两格，层间隔 114
+      if (kind === "rw") { const w = 36, dx = 22, dy = 57; for (let i = 0; i < 4; i++) cells.push([(i % 2 ? dx : -dx) - w / 2, (i >> 1 ? dy : -dy) - w / 2, w, w]); return { cells, bg: [-dx - w / 2 - pad, -dy - w / 2 - pad, 2 * dx + w + 2 * pad, 2 * dy + w + 2 * pad] }; }
       if (n === 1) return { cells: [[-20, -20, 40, 40]], bg: [-23, -23, 46, 46] };
       if (n === 2) { const w = 2 * c + gap; return { cells: [[-c - gap / 2, -c / 2, c, c], [gap / 2, -c / 2, c, c]], bg: [-w / 2 - pad, -c / 2 - pad, w + 2 * pad, c + 2 * pad] }; }
       if (n === 3) { for (let i = 0; i < 3; i++) cells.push([-(1.5 * c + gap) + i * (c + gap), -c / 2, c, c]); return { cells, bg: [-(1.5 * c + gap) - pad, -c / 2 - pad, 3 * c + 2 * gap + 2 * pad, c + 2 * pad] }; }
@@ -154,6 +157,8 @@
         const b = c.box;
         c.sc.innerHTML = k ? (it && it.url
           ? '<foreignObject x="' + (b[0] + 2) + '" y="' + (b[1] + 2) + '" width="' + (b[2] - 4) + '" height="' + (b[3] - 4) + '"><div xmlns="http://www.w3.org/1999/xhtml" class="ic"><img src="' + esc_(it.url) + '" class="' + esc_(it.cls || "") + '" alt="" draggable="false" referrerpolicy="no-referrer"></div></foreignObject>'
+          : it && it.color
+          ? '<circle cx="' + (b[0] + b[2] / 2) + '" cy="' + (b[1] + b[3] / 2) + '" r="' + (Math.min(b[2], b[3]) / 2 - 5) + '" fill="' + esc_(it.color) + '" stroke="rgba(255,255,255,.7)" stroke-width="1.5"/>'
           : '<text x="' + (b[0] + b[2] / 2) + '" y="' + (b[1] + b[3] / 2 + 5) + '" text-anchor="middle" font-size="13" font-weight="700" fill="#1b2030">' + esc_(((it && it.name) || k).slice(0, 2)) + "</text>") +
           "<title>" + esc_((it && it.name) || k) + "（" + esc_(d.name) + "）</title>" : "";
       });
@@ -178,8 +183,9 @@
       if (it.pl === "f" && !ACCEPT[d.kind].includes("f")) return "手挤水果要放在地面、工作台或点单台上，不能放进" + d.name;
       if (d.acc ? d.acc !== it.pl : !ACCEPT[d.kind].includes(it.pl)) {
         if (d.acc) return d.name + "只能放手挤水果（橙子、柠檬）";
-        if (d.kind === "r" || d.kind === "t") return it.pl === "ic" ? "冰淇淋口味要放进冰淇淋机" : "啤酒要放进啤酒机或啤酒架";
+        if (d.kind === "r" || d.kind === "rw" || d.kind === "t") return it.pl === "ic" ? "冰淇淋口味要放进冰淇淋机" : it.pl === "pm" ? "汽水要放进软饮调和机" : "啤酒要放进啤酒机或啤酒架";
         if (d.kind === "ic") return d.name + "只能放冰淇淋口味";
+        if (d.kind === "bm" && it.pl === "pm") return "汽水要放进软饮调和机";
         if (d.kind === "bm") return it.pl === "bs" ? "啤酒机只收小麦、IPA、世涛，「" + it.name + "」请放啤酒架" : d.name + "只能放啤酒桶";
         return d.name + "只能放啤酒桶";
       }

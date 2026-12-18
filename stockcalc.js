@@ -25,6 +25,13 @@
     薄荷青柠: { water: 2, pop_mint: 1, pop_lime: 2 }, 荔枝蓝柑: { water: 3, pop_lychee: 3, pop_blueorange: 2 }, 薄荷荔枝: { water: 2, pop_mint: 2, pop_lychee: 3 },
   };
   const SAUCE = { 挂壁焦糖: ["挂壁焦糖", "焦糖酱"], 上层焦糖: ["挂壁焦糖", "焦糖酱"], 挂壁巧克力: ["挂壁巧克力", "巧克力酱"], 上层巧克力: ["挂壁巧克力", "巧克力酱"] };
+  // 雪克杯调制酒（bar.js 的 SHAKE，复刻 DrinkCup.gd return_Liquid_Ani）：每批 parts 里的原料，出 yield 份；按每份 = 1/yield 批折算
+  const SPIRIT = { 金酒: "bottle_wine_gin", 威士忌: "bottle_wine_whisky", 伏特加: "bottle_wine_vodka", 白兰地: "bottle_wine_brandy", 龙舌兰: "bottle_wine_tequila",
+    奶油利口酒: "bottle_wine_creamliqueur", 朗姆酒: "bottle_wine_rum", 咖啡利口酒: "bottle_wine_coffeeliqueur", 蓝橙力娇酒: "bottle_wine_blueliqueur", 红酒: "bottle_wine_redwine" };
+  const SPIRIT_ICON = { bottle_wine_gin: "Icon_liquid_wine_gin", bottle_wine_whisky: "Icon_liquid_wine_whisky", bottle_wine_vodka: "Icon_liquid_wine_vodka", bottle_wine_brandy: "Icon_liquid_wine_brandy",
+    bottle_wine_tequila: "Icon_liquid_wine_tequila", bottle_wine_creamliqueur: "Icon_liquid_wine_cream", bottle_wine_coffeeliqueur: "Icon_liquid_wine_coffee",
+    bottle_wine_blueliqueur: "Icon_liquid_wine_blue", bottle_wine_redwine: "Icon_liquid_wine_red" };
+  const shakeTable = () => { const b = root.SubwayBar || (typeof require !== "undefined" ? require("./bar.js") : null); return (b && b.SHAKE) || {}; };
   const mix = () => ((typeof window !== "undefined" && window.SUBWAY_DATA) || root.SUBWAY_DATA || {}).iceMix || {};
   const MILK = { key: "ice_milk", name: "鲜牛奶", icon: "Icon_liquid_bottle_milk", cap: 10, buy: 4 };
 
@@ -50,6 +57,16 @@
       else if (SODA[i.key]) {
         const r = SODA[i.key], tot = Object.keys(r).reduce((a, k) => a + r[k], 0);
         Object.keys(r).forEach((k) => { if (k !== "water") add(k, POP[k], "", 10, i.num * r[k] / tot, "瓶", 4); });
+      }
+      else if (shakeTable()[i.key]) {
+        const c = shakeTable()[i.key], per = i.num / c.yield; // 每份 = 1/yield 批
+        c.parts.forEach(([nm, n]) => {
+          if (SPIRIT[nm]) add(SPIRIT[nm], nm, SPIRIT_ICON[SPIRIT[nm]], 10, n * per, "", 4);
+          else if (nm === "椰子水") add("ice_coconutwater", "椰子水", "Icon_liquid_bottle_coconutwater", 10, n * per, "", 4);
+          else if (nm === "鲜奶油") add(CREAM.key, CREAM.name, CREAM.icon, CREAM.cap, n * per, "", CREAM.buy);
+          else if (JUICE[nm + "汁"]) { const j = JUICE[nm + "汁"]; add("n:" + nm, nm, j[2], 1, n * per, "个", j[3]); } // 整果：每批 n 个
+        });
+        if (c.egg) add("鸡蛋", "鸡蛋", "Icon_hademade_egg", 1, c.egg * per, "个", 20);
       }
       else if (i.key === "coffeemaker_milkfoam") add(MILK.key, MILK.name, MILK.icon, MILK.cap, i.num, "", MILK.buy);
       else if (JUICE[i.key]) { const j = JUICE[i.key]; add("n:" + j[0], j[0], j[2], 1, i.num / j[1], "个", j[3]); }

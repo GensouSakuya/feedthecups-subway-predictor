@@ -42,6 +42,7 @@
 .ing.o { background: rgba(79,209,197,.14); }
 .arrow { color: var(--muted); font-size: 11px; }
 .gi { width: 26px; height: 26px; vertical-align: middle; }
+.gi.dot { display: inline-block; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,.55); box-sizing: border-box; }
 .gi.crop-top, .gi.crop-bot { object-fit: cover; height: auto; }
 .gi.sy-chocolate { aspect-ratio: 36 / 28; }
 .gi.sy-caramel { aspect-ratio: 32 / 29; }

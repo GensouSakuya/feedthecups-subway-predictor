@@ -25,9 +25,12 @@
       const m = /^Icon_syrup_(chocolate|caramel)_(up|down)$/.exec(icon || "");
       return m ? "gi crop-" + (m[2] === "up" ? "top" : "bot") + " sy-" + m[1] : "gi";
     };
+    // 没有图标的液体（雪克杯调制酒等）：用游戏里的液体颜色画纯色圆（data.js 的 liquidColor）
+    const COLOR = window.SUBWAY_DATA.liquidColor || {};
+    const dot = (name) => '<span class="gi dot" style="background:' + COLOR[name] + '" title="' + esc(name) + '"></span>';
     const gi = (icon, name) => iconUrl(icon, name)
       ? '<img class="' + giCls(icon) + '" src="' + iconUrl(icon, name) + '" alt="' + esc(name) + '" title="' + esc(name) + '" loading="lazy" referrerpolicy="no-referrer">'
-      : esc(name);
+      : COLOR[name] ? dot(name) : esc(name);
     const STATE_ICON = { 常温: "Ui_icon_state_cold", 冰: "Ui_icon_state_ice", 热: "Ui_icon_state_hot" };
     const ICON_BY_NAME = window.SUBWAY_DATA.iconByName || {};
     // 一串成分：图标 + ×数量，用 + 连接
@@ -158,7 +161,7 @@
           const parts = partsHtml(sk.parts.concat(sk.egg ? [{ name: "鸡蛋液", num: 1 }] : [], [{ name: "碎冰", num: 1 }]));
           return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">雪克 → ' + sk.yield + ' 份</span><span class="pt">' + parts + "</span></span>";
         }
-        if (iconUrl(i.icon, i.name)) return '<span class="ing ic' + (f.ordered ? " o" : "") + '">' + gi(i.icon, i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
+        if (iconUrl(i.icon, i.name) || COLOR[i.name]) return '<span class="ing ic' + (f.ordered ? " o" : "") + '">' + gi(i.icon, i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
         return '<span class="ing' + (f.ordered ? " o" : "") + '">' + esc(i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
       });
       const sep = f.ordered ? ' <span class="arrow">→</span> ' : "";
@@ -186,7 +189,7 @@
       const reg = {};
       const add = (key, name, icon, pl, why) => {
         if (!key || reg[key]) return;
-        reg[key] = { key, name, icon, url: iconUrl(icon, name), cls: giCls(icon), pl: pl || "", why: why || "" };
+        reg[key] = { key, name, icon, url: iconUrl(icon, name), color: COLOR[name] || "", cls: giCls(icon), pl: pl || "", why: why || "" };
       };
       formulas.forEach((f) => {
         (f.ingredients || []).forEach((i) => add(i.key, i.name, i.icon, i.pl, i.why));
@@ -200,7 +203,7 @@
       const chip = (key, name, num) => {
         const it = reg[key] || { name, url: "", pl: "", why: "" };
         const drag = !!it.pl;
-        const body = it.url ? '<img class="' + it.cls + '" src="' + esc(it.url) + '" alt="' + esc(it.name) + '" draggable="false" referrerpolicy="no-referrer">' : esc(it.name);
+        const body = it.url ? '<img class="' + it.cls + '" src="' + esc(it.url) + '" alt="' + esc(it.name) + '" draggable="false" referrerpolicy="no-referrer">' : COLOR[it.name] ? dot(it.name) : esc(it.name);
         const tip = it.name + (drag ? "：拖到地图上的器具里" : "：" + (it.why || ""));
         return '<span class="mi ' + (drag ? "dr" : "gr") + (it.url ? " ic" : "") + '" data-ing="' + esc(key) + '"' + (drag ? ' draggable="true"' : "") + ' title="' + esc(tip) + '">' + body + (num > 1 ? "<b>×" + num + "</b>" : "") + "</span>";
       };
