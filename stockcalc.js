@@ -6,6 +6,7 @@
  * 穿透：咖啡机的奶泡和牛奶共用同一桶牛奶（每份 1 单位）；破壁的「N 号冰」展开成它的成分；水（水费不计）和冰块不计。
  */
 (function (root) {
+  const TEABAG_G = 60, BAG_G = 200; // 一个茶包 60g，一袋茶叶 200g（Bag.gd CurGram）
   const Z = 1.645; // 单侧 95%
   const LOSS = 0.1; // 废杯 / 重做 / 溢出
   const SKIP = new Set(["water", "水", "冰块", "碎冰"]);
@@ -41,7 +42,8 @@
     const add = (key, name, icon, cap, num, unit, buy) => {
       if (SAUCE[key]) { name = SAUCE[key][1]; key = SAUCE[key][0]; } // 挂壁 / 上层的焦糖、巧克力是同一种酱，买的都是「焦糖酱 / 巧克力酱」
       if (!key || SKIP.has(key) || SKIP.has(name) || !(num > 0)) return;
-      const o = out.get(key) || { key, name, icon: icon || "", cap: cap || 0, buy: buy || 0, num: 0, unit: unit || (key === "coffeemaker_coffee" ? "包" : key.startsWith("tealeaf_") ? "袋" : "瓶") };
+      const o = out.get(key) || { key, name, icon: icon || "", cap: cap || 0, buy: buy || 0, num: 0, unit: unit || (key === "coffeemaker_coffee" || key.startsWith("powder_") ? "包" : key.startsWith("tealeaf_") ? "个茶包" : "瓶"),
+        brew: key.startsWith("powder_") ? "壶" : key.startsWith("tealeaf_") ? "桶" : "" }; // 一包速溶粉 = 一壶 10 份；一包茶 = 一桶 40 份
       o.num += num;
       out.set(key, o);
     };
@@ -94,10 +96,15 @@
       const mu = s / n, v = Math.max(0, s2 / n - mu * mu);
       const exp = cups * mu;
       const need = (exp + Z * Math.sqrt(cups) * Math.sqrt(v)) * (1 + LOSS);
-      const packs = o.cap ? Math.ceil(need / o.cap - 1e-9) : null;
-      rows.push({ key: k, name: o.name, icon: o.icon, cap: o.cap, unit: o.unit, exp, need, packs, buy: o.buy,
+      const tea = k.startsWith("tealeaf_");
+      const packs = o.cap ? Math.ceil(need / o.cap - 1e-9) : null; // 茶：这里是茶包数（一包 = 一桶 40 份）
+      const bags = tea && packs != null ? Math.ceil(packs * TEABAG_G / BAG_G - 1e-9) : null; // 茶叶袋数：一个茶包 60g，一袋 200g
+      const bought = tea ? bags : packs; // 实际按箱买的单位：茶买的是袋
+      rows.push({ key: k, name: o.name, icon: o.icon, cap: o.cap, unit: o.unit, exp, need, packs, bags, buy: o.buy,
+        brew: o.brew, brews: o.brew && o.cap ? Math.ceil(need / o.cap - 1e-9) : null, // 需要煮的壶数 / 桶数
+        brewsExp: o.brew && o.cap ? Math.ceil(exp / o.cap - 1e-9) : null,
         // 补货箱数：开局每种原料自带一箱，只需 1 箱（及以内）就不用补；不知道一箱几个的显示「—」
-        boxes: packs != null && o.buy ? Math.max(0, Math.ceil(packs / o.buy - 1e-9) - 1) : null });
+        boxes: bought != null && o.buy ? Math.max(0, Math.ceil(bought / o.buy - 1e-9) - 1) : null });
     });
     rows.sort((a, b) => b.need - a.need || a.name.localeCompare(b.name));
     return rows;
