@@ -18,13 +18,6 @@
   // 汽水：汽水壶（PopCap.gd CHECK_DIC）按「水 : 浓缩原浆」份数配比出成品，成品总份数 = 水 + 各原浆之和；
   // 一瓶原浆 10 份（Bottle.gd 默认 Liquid_Count），一箱 4 瓶（ItemConfig BuyNum）。每份成品用掉 原浆份数 / 总份数 份原浆。水不计。
   const POP = { pop_cola: "可乐浓缩原浆", pop_lime: "青柠浓缩原浆", pop_blueorange: "蓝柑浓缩原浆", pop_mint: "薄荷浓缩原浆", pop_lychee: "荔枝浓缩原浆" };
-  const SODA = {
-    可乐: { water: 5, pop_cola: 1 }, 柠汽: { water: 4, pop_lime: 1 }, 蓝汽: { water: 3, pop_blueorange: 1 }, 薄汽: { water: 2, pop_mint: 1 }, 荔汽: { water: 1, pop_lychee: 1 },
-    柠可: { water: 5, pop_cola: 1, pop_lime: 1 }, 炸弹: { water: 2, pop_cola: 1, pop_lime: 3 }, 薄可: { water: 5, pop_cola: 2, pop_mint: 1 },
-    醒脑: { water: 3, pop_cola: 1, pop_mint: 2 }, 蓝可: { water: 6, pop_cola: 1, pop_blueorange: 1 }, 变异: { water: 3, pop_cola: 1, pop_blueorange: 3 },
-    荔可: { water: 4, pop_cola: 2, pop_lychee: 1 }, 爱恋: { water: 3, pop_cola: 2, pop_lychee: 3 }, 青柠蓝柑: { water: 2, pop_blueorange: 1, pop_lime: 1 },
-    薄荷青柠: { water: 2, pop_mint: 1, pop_lime: 2 }, 荔枝蓝柑: { water: 3, pop_lychee: 3, pop_blueorange: 2 }, 薄荷荔枝: { water: 2, pop_mint: 2, pop_lychee: 3 },
-  };
   const SAUCE = { 挂壁焦糖: ["挂壁焦糖", "焦糖酱"], 上层焦糖: ["挂壁焦糖", "焦糖酱"], 挂壁巧克力: ["挂壁巧克力", "巧克力酱"], 上层巧克力: ["挂壁巧克力", "巧克力酱"] };
   // 雪克杯调制酒（bar.js 的 SHAKE，复刻 DrinkCup.gd return_Liquid_Ani）：每批 parts 里的原料，出 yield 份；按每份 = 1/yield 批折算
   const SPIRIT = { 金酒: "bottle_wine_gin", 威士忌: "bottle_wine_whisky", 伏特加: "bottle_wine_vodka", 白兰地: "bottle_wine_brandy", 龙舌兰: "bottle_wine_tequila",
@@ -32,7 +25,9 @@
   const SPIRIT_ICON = { bottle_wine_gin: "Icon_liquid_wine_gin", bottle_wine_whisky: "Icon_liquid_wine_whisky", bottle_wine_vodka: "Icon_liquid_wine_vodka", bottle_wine_brandy: "Icon_liquid_wine_brandy",
     bottle_wine_tequila: "Icon_liquid_wine_tequila", bottle_wine_creamliqueur: "Icon_liquid_wine_cream", bottle_wine_coffeeliqueur: "Icon_liquid_wine_coffee",
     bottle_wine_blueliqueur: "Icon_liquid_wine_blue", bottle_wine_redwine: "Icon_liquid_wine_red" };
-  const shakeTable = () => { const b = root.SubwayBar || (typeof require !== "undefined" ? require("./bar.js") : null); return (b && b.SHAKE) || {}; };
+  const barLib = () => root.SubwayBar || (typeof require !== "undefined" ? require("./bar.js") : null);
+  const shakeTable = () => (barLib() && barLib().SHAKE) || {};
+  const sodaTable = () => (barLib() && barLib().SODA) || {}; // 汽水配比表在 bar.js
   const mix = () => ((typeof window !== "undefined" && window.SUBWAY_DATA) || root.SUBWAY_DATA || {}).iceMix || {};
   const MILK = { key: "ice_milk", name: "鲜牛奶", icon: "Icon_liquid_bottle_milk", cap: 10, buy: 4 };
 
@@ -56,8 +51,8 @@
         add(CREAM.key, CREAM.name, CREAM.icon, CREAM.cap, i.num * CREAM.cap / BATCH, "", CREAM.buy);
         add(m.key, m.name, "", m.cap, i.num * m.cap / BATCH, m.cap > 1 ? "瓶" : "包", m.buy);
       }
-      else if (SODA[i.key]) {
-        const r = SODA[i.key], tot = Object.keys(r).reduce((a, k) => a + r[k], 0);
+      else if (sodaTable()[i.key]) {
+        const r = sodaTable()[i.key], tot = Object.keys(r).reduce((a, k) => a + r[k], 0);
         Object.keys(r).forEach((k) => { if (k !== "water") add(k, POP[k], "", 10, i.num * r[k] / tot, "瓶", 4); });
       }
       else if (shakeTable()[i.key]) {

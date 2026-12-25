@@ -35,6 +35,23 @@
     红橙酒: { yield: 3, parts: [["橙子", 1, 2], ["红酒", 1, 1]], egg: 0 }, // 1 颗橙子榨 2 份汁（教程 257）
   };
 
+  // PopCap.gd CHECK_DIC：汽水壶里「水 : 浓缩原浆」的份数配比（成品总份数 = 各项之和）
+  const SODA = {
+    可乐: { water: 5, pop_cola: 1 }, 柠汽: { water: 4, pop_lime: 1 }, 蓝汽: { water: 3, pop_blueorange: 1 }, 薄汽: { water: 2, pop_mint: 1 }, 荔汽: { water: 1, pop_lychee: 1 },
+    柠可: { water: 5, pop_cola: 1, pop_lime: 1 }, 炸弹: { water: 2, pop_cola: 1, pop_lime: 3 }, 薄可: { water: 5, pop_cola: 2, pop_mint: 1 },
+    醒脑: { water: 3, pop_cola: 1, pop_mint: 2 }, 蓝可: { water: 6, pop_cola: 1, pop_blueorange: 1 }, 变异: { water: 3, pop_cola: 1, pop_blueorange: 3 },
+    荔可: { water: 4, pop_cola: 2, pop_lychee: 1 }, 爱恋: { water: 3, pop_cola: 2, pop_lychee: 3 }, 青柠蓝柑: { water: 2, pop_blueorange: 1, pop_lime: 1 },
+    薄荷青柠: { water: 2, pop_mint: 1, pop_lime: 2 }, 荔枝蓝柑: { water: 3, pop_lychee: 3, pop_blueorange: 2 }, 薄荷荔枝: { water: 2, pop_mint: 2, pop_lychee: 3 },
+  };
+  const POP_NAME = { pop_cola: "可乐浓缩原浆", pop_lime: "青柠浓缩原浆", pop_blueorange: "蓝柑浓缩原浆", pop_mint: "薄荷浓缩原浆", pop_lychee: "荔枝浓缩原浆" };
+  // 汽水的成分：[{ name, num, icon? }]（水 + 浓缩原浆）和每批出的总份数，展示成「汽水壶 → N 份」
+  const sodaInfo = (key) => {
+    const r = SODA[key];
+    if (!r) return null;
+    const parts = Object.keys(r).map((k) => (k === "water" ? { name: "水", num: r[k], icon: "Icon_liquid_water_all" } : { name: POP_NAME[k], num: r[k] }));
+    return { parts, yield: parts.reduce((a, x) => a + x.num, 0) };
+  };
+
   const runsOf = (names) => {
     const runs = [];
     for (const n of names) {
@@ -202,7 +219,7 @@
     return info;
   }
 
-  const api = { barInfo, BEERS, SHAKE, POP_LABEL };
+  const api = { barInfo, BEERS, SHAKE, SODA, sodaInfo, POP_LABEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.SubwayBar = api;
 })(typeof window !== "undefined" ? window : globalThis);

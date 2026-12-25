@@ -4,7 +4,7 @@
   function create(getDevils, opts) {
     opts = opts || {};
     const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-    const { barInfo, SHAKE: SHAKE_TABLE } = root.SubwayBar;
+    const { barInfo, SHAKE: SHAKE_TABLE, sodaInfo } = root.SubwayBar;
     const curDevils = { includes: (x) => (getDevils() || []).includes(x) };
   // ---- 酒吧：啤酒泡 / 调酒 / 雪克杯 ----
     // 啤酒泡溢出等级图标（Wiki 的 Ui_icon_state_beer_1/2/3，目前 Wiki 缺，缺图时显示文字）；无溢出没有图标，用文字
@@ -160,6 +160,11 @@
           // 雪克杯里摇出来的复合酒液：原料 + 碎冰 → 份数
           const parts = partsHtml(sk.parts.concat(sk.egg ? [{ name: "鸡蛋液", num: 1 }] : [], [{ name: "碎冰", num: 1 }]));
           return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">雪克 → ' + sk.yield + ' 份</span><span class="pt">' + parts + "</span></span>";
+        }
+        const sd = sodaInfo(i.key);
+        if (sd) {
+          // 汽水壶里按「水 : 浓缩原浆」配比调好的汽水：成分 → 份数（和雪克杯调酒、破壁冰沙同样式）
+          return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">汽水壶 → ' + sd.yield + ' 份</span><span class="pt">' + partsHtml(sd.parts) + "</span></span>";
         }
         if (iconUrl(i.icon, i.name) || COLOR[i.name]) return '<span class="ing ic' + (f.ordered ? " o" : "") + '">' + gi(i.icon, i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
         return '<span class="ing' + (f.ordered ? " o" : "") + '">' + esc(i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
