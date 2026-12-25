@@ -34,7 +34,7 @@
     const STATE_ICON = { 常温: "Ui_icon_state_cold", 冰: "Ui_icon_state_ice", 热: "Ui_icon_state_hot" };
     const ICON_BY_NAME = window.SUBWAY_DATA.iconByName || {};
     // 一串成分：图标 + ×数量，用 + 连接
-    const partsHtml = (list) => list.map((x) => gi(x.icon || ICON_BY_NAME[x.name], x.name) + (x.num > 1 ? "<b>×" + x.num + "</b>" : "")).join('<i>+</i>');
+    const partsHtml = (list) => list.map((x) => gi(x.icon || ICON_BY_NAME[x.name], x.name) + (x.num > 1 || x.show ? "<b>×" + x.num + (x.unit || "") + "</b>" : "")).join('<i>+</i>');
     const iconMap = (f) => {
       const m = Object.assign({}, ICON_BY_NAME);
       (f.ingredients || []).forEach((i) => { if (i.icon) m[i.name] = i.icon; });
@@ -163,8 +163,8 @@
         }
         const sd = sodaInfo(i.key);
         if (sd) {
-          // 汽水壶里按「水 : 浓缩原浆」配比调好的汽水：成分 → 份数（和雪克杯调酒、破壁冰沙同样式）
-          return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">汽水壶 → ' + sd.yield + ' 份</span><span class="pt">' + partsHtml(sd.parts) + "</span></span>";
+          // 汽水：按「原浆 : 水」配比调，成分是装满一壶（最多 yield 份）时每种成分的量（原浆按瓶，水按份，水放最后）（和雪克杯调酒、破壁冰沙同样式）
+          return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">配比 ' + sd.ratio + ' → 最多 ' + sd.yield + ' 份</span><span class="pt">' + partsHtml(sd.parts) + "</span></span>";
         }
         if (iconUrl(i.icon, i.name) || COLOR[i.name]) return '<span class="ing ic' + (f.ordered ? " o" : "") + '">' + gi(i.icon, i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";
         return '<span class="ing' + (f.ordered ? " o" : "") + '">' + esc(i.name) + (i.num > 1 ? "<b>×" + i.num + "</b>" : "") + "</span>";

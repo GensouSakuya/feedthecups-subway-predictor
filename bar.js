@@ -44,12 +44,20 @@
     薄荷青柠: { water: 2, pop_mint: 1, pop_lime: 2 }, 荔枝蓝柑: { water: 3, pop_lychee: 3, pop_blueorange: 2 }, 薄荷荔枝: { water: 2, pop_mint: 2, pop_lychee: 3 },
   };
   const POP_NAME = { pop_cola: "可乐浓缩原浆", pop_lime: "青柠浓缩原浆", pop_blueorange: "蓝柑浓缩原浆", pop_mint: "薄荷浓缩原浆", pop_lychee: "荔枝浓缩原浆" };
-  // 汽水的成分：[{ name, num, icon? }]（水 + 浓缩原浆）和每批出的总份数，展示成「汽水壶 → N 份」
+  // 汽水壶（PopCap.gd）：原浆每次倒 5 份，水按配比补满，总量不能超过 Liquid_Max（基础 40，软饮机升级 50 / 升级+ 60，这里按 60）。
+  // 所以一壶最多调多少份：每种原浆的份数 = 5 × 配比份数 × j，总份数 = 5 × 配比总和 × j，取总份数 ≤ 60 的最大 j。
+  // ratio = 「原浆 : …… : 水」的份数比；parts = 装满一壶时每种成分的量（原浆按瓶：一瓶 10 份；水按份），水排最后；yield = 一壶最多出多少份
+  const POT_MAX = 60; // 软饮机升级+ 后的最大容量（基础 40、升级 50）
   const sodaInfo = (key) => {
     const r = SODA[key];
     if (!r) return null;
-    const parts = Object.keys(r).map((k) => (k === "water" ? { name: "水", num: r[k], icon: "Icon_liquid_water_all" } : { name: POP_NAME[k], num: r[k] }));
-    return { parts, yield: parts.reduce((a, x) => a + x.num, 0) };
+    const ks = Object.keys(r).filter((k) => k !== "water").concat(["water"]), sum = ks.reduce((a, k) => a + r[k], 0); // 水放最后
+    const j = Math.max(1, Math.floor(POT_MAX / (5 * sum)));
+    return {
+      ratio: ks.map((k) => r[k]).join(" : "),
+      yield: 5 * sum * j,
+      parts: ks.map((k) => ({ name: k === "water" ? "水" : POP_NAME[k], num: k === "water" ? 5 * r[k] * j : 5 * r[k] * j / 10, unit: k === "water" ? "" : "瓶", icon: k === "water" ? "Icon_liquid_water_all" : undefined, show: true })),
+    };
   };
 
   const runsOf = (names) => {
