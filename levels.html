@@ -103,6 +103,12 @@ img.gi { cursor: pointer; }
 .shop button:hover { border-color: var(--accent); }
 .shop button.on { border-color: var(--r2); color: var(--r2); }
 .shop button b { color: var(--accent2); font-weight: 600; margin-left: 4px; }
+.dv { display: flex; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13.5px; }
+.dv:first-of-type { border-top: 0; }
+.dv .dl { flex: 0 0 74px; color: var(--r3); font-weight: 600; }
+.dv .dn { flex: 0 0 150px; font-weight: 600; }
+.dv .di { color: var(--muted); }
+@media (max-width: 700px) { .dv { flex-wrap: wrap; gap: 2px 12px; } .dv .di { flex-basis: 100%; } }
 .shop-h { color: var(--muted); font-size: 12.5px; margin: 8px 0 6px; }
 .shop-h:first-child { margin-top: 0; }
 @media (max-width: 700px) {
@@ -277,6 +283,14 @@ img.gi { cursor: pointer; }
       (equip.size ? '<div class="shop-h">部分配方额外要求的设备</div><div class="shop">' + [...equip].map(([m, c]) => '<button disabled>' + esc(m) + "<b>×" + c + "</b></button>").join("") + "</div>" : "") + "</div>";
   }
 
+  // 恶魔等级：等级 N 启用前 N 条词条，效果逐级累加
+  function devilPanel(list) {
+    if (!list.length) return "";
+    const rows = list.map((d) =>
+      '<div class="dv"><span class="dl">恶魔 ' + d.level + ' 级</span><span class="dn">' + esc(d.name) + '</span><span class="di">' + esc(d.info) + "</span></div>").join("");
+    return '<div class="panel"><h2>恶魔等级<small>共 ' + list.length + " 级 · 逐级累加</small></h2>" + rows + "</div>";
+  }
+
   // 渲染一个关卡：关卡信息 + 配方卡片（搜索 / 排序 / 高亮后）
   function renderMain() {
     pool = pool && pool.scene.key === cur ? pool : levelPool(cur);
@@ -300,7 +314,7 @@ img.gi { cursor: pointer; }
       const cls = (hl ? (hit ? " hit" : " dim") : "") + (mk ? " marked" : "");
       return formulaCard(f)
         .replace('<div class="fm"', '<div class="fm' + cls + '" data-key="' + esc(f.key) + '"')
-        .replace('<div class="fm-h">', '<div class="fm-h"><button class="mk' + (mk ? " on" : "") + '" title="标记 / 取消标记">' + (mk ? "★" : "☆") + "</button>");
+        .replace('<div class="fm-h">', '<div class="fm-h"><button class="mk' + (mk ? " on" : "") + '" title="标记 / 取消标记">' + (mk ? "★" : "☆") + "</button>" + (f.start ? '<span class="badge up" title="新开局的固定初始菜单">初始</span>' : ""));
     };
     const keep = (f) => match(f) && (!onlyMk || isMarked(f));
     const menu = pool.menu.filter(keep).sort(sort);
@@ -313,6 +327,7 @@ img.gi { cursor: pointer; }
     $("main").innerHTML =
       '<div class="panel"><h2>' + esc(cur) + "<small>" + esc((s.Tag || []).join(" / ")) + "</small></h2>" +
       '<div class="facts">' + facts + "</div>" + tagRow("设备", s.Machine) + tagRow("小料标签", s.Can) + "</div>" +
+      devilPanel(pool.devilLevels) +
       (showShop ? shopPanel() : "") +
       '<div class="panel"><h2>饮品<small>共 ' + pool.menu.length + " 种</small></h2>" +
       (menu.length ? (compact ? "" : barGuide({ menu, extras: [] })) + grid(menu) : '<div class="empty">没有符合的饮品</div>') +

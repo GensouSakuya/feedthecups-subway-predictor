@@ -562,8 +562,18 @@
       const scene = sceneByKey.get(sceneKey);
       if (!scene) return null;
       const { levelMenu, extraMenu } = candidates(scene, []);
-      const withRank = (f) => Object.assign({ rank: toInt(f.Rank) }, f);
-      return { scene, menu: [...levelMenu.values()].map(withRank), extras: [...extraMenu.values()].map(withRank) };
+      // 新开局直接用 scene.Menu 作为初始菜单（Level.gd:111），这些配方的 Tag 常是「初始」，不会被上面的候选过滤选中
+      const startKeys = new Set(scene.Menu || []);
+      (scene.Menu || []).forEach((k) => {
+        const f = data.formulas.find((x) => x.key === k);
+        if (f && !levelMenu.has(k)) levelMenu.set(k, f);
+      });
+      const withRank = (f) => Object.assign({ rank: toInt(f.Rank), start: startKeys.has(f.key) }, f);
+      // 恶魔等级 N = 关卡自带词条的前 N 条（ChooseShop._DevilList），效果逐级累加
+      const devilLevels = (scene.DevilList || []).map((k, i) => ({
+        level: i + 1, key: k, name: k.replace(/^难度-/, ""), info: data.devils[k] || "",
+      }));
+      return { scene, devilLevels, menu: [...levelMenu.values()].map(withRank), extras: [...extraMenu.values()].map(withRank) };
     }
 
     return { setPlayers, infoOf, levelPool, predict, seedOf, simulate, applyPick, rewardPool, drawThree, cardByKey };
