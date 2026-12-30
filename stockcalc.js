@@ -69,7 +69,7 @@
       else if (JUICE[i.key]) { const j = JUICE[i.key]; add("n:" + j[0], j[0], j[2], 1, i.num / j[1], "个", j[3]); }
       // 芝士牛奶：一锅 = 满满一瓶牛奶（10 份）+ 1 包芝士，出 10 份（MilkPot.gd / BuyLogic.gd）
       else if (i.key === "芝士牛奶") { add(MILK.key, MILK.name, MILK.icon, MILK.cap, i.num, "", MILK.buy); add("bag_cheeze", "奶酪", "", 1, i.num / 10, "包", 6); }
-      else add(i.key, i.name, i.icon, i.cap, i.num, "", i.buy);
+      else add(i.key, i.name, i.icon, i.cap, i.num, i.unit || "", i.buy);
     });
     // 挂壁 / 上层是瓶装（Bottle.gd：每杯 Liquid_Count -1，默认 10）
     if (f.topKey) add(f.topKey, f.top, f.topIcon, 10, 1, "", f.topBuy);

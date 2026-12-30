@@ -23,11 +23,11 @@
   // 每类器具能收的原料类别（build_data.py 的 place_of）：r 瓶 / 罐 / 粉等，ic 冰淇淋口味，bm 金属啤酒桶，bs 木桶啤酒
   // t = 空桌面（每格 1 个，瓶 / 罐 / 粉和啤酒桶都行；冰淇淋口味要进机器）
   const ACCEPT = { r: ["r"], rw: ["r"], ic: ["ic"], bm: ["bm"], bs: ["bm", "bs"], t: ["r", "bm", "bs", "f"] };
-  // 按原料名限定的器具：tb 茶桶架（茶叶 / 茶包，即茶水）、pm 软饮调和机（汽水：气泡水、可乐）
+  // 按原料名限定的器具：tb 茶桶架（茶叶 / 茶包，即茶水）、pm 软饮调和机（汽水：可乐）
   const POP_MIX = new Set(["柠汽", "蓝汽", "薄汽", "荔汽", "柠可", "炸弹", "薄可", "醒脑", "蓝可", "变异", "荔可", "爱恋", "青柠蓝柑", "薄荷青柠", "荔枝蓝柑", "薄荷荔枝"]);
   const KEYED = {
     tb: { ok: (k) => /^tealeaf_/.test(k) || /茶包$/.test(k), msg: "茶桶架只能放茶水（茶叶 / 茶包）" },
-    pm: { ok: (k) => k === "气泡水" || k === "可乐" || POP_MIX.has(k), msg: "软饮调和机只能放汽水" },
+    pm: { ok: (k) => k === "可乐" || POP_MIX.has(k), msg: "软饮调和机只能放汽水" },
   };
   const CSS = ".dslot{cursor:pointer}.dslot .dc{fill:rgba(15,20,32,.72);stroke:#c3cce0;stroke-width:1.5;stroke-dasharray:4 3}" +
     ".dslot.on .dc{stroke-dasharray:none;fill:rgba(255,255,255,.9);stroke:#4a5163}.dbg{fill:rgba(20,26,40,.55);stroke:#2c3550;stroke-width:1.5}" +
@@ -46,12 +46,13 @@
     // 地面 / 出餐台的落点只收手挤水果：拖别的原料时不显示、不接
     ".mdrag:not(.mdf) .dev[data-acc][data-dk=t] .dslot:not(.on) .dc{opacity:0}.mdrag:not(.mdf) .dev[data-acc][data-dk=t] .dhit,.mdrag:not(.mdf) .dev[data-acc][data-dk=t] .dslot:not(.on){pointer-events:none}";
 
+  const MAP_VER = "20261230";
   function load(name) {
     return new Promise((resolve, reject) => {
       const maps = (root.SUBWAY_MAPS = root.SUBWAY_MAPS || {});
       if (maps[name]) return resolve(maps[name]);
       const s = document.createElement("script");
-      s.src = "assets/maps/" + encodeURIComponent(name) + ".js";
+      s.src = "assets/maps/" + encodeURIComponent(name) + ".js?v=" + MAP_VER; // 重新生成地图后改这个版本号，避开浏览器缓存
       s.onload = () => (maps[name] ? resolve(maps[name]) : reject(new Error("地图数据缺失")));
       s.onerror = () => reject(new Error("加载失败"));
       document.head.appendChild(s);
