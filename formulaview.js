@@ -266,6 +266,28 @@
         '</span><span class="out">→ <b>' + sd.yield + "</b> 份</span></div>").join("");
       return rows ? '<div class="blk soda"><div class="bh"><span class="tg">🥤 汽水</span>配比 原浆 : 水 · 按 60 份壶装满</div>' + rows + "</div>" : "";
     }
+    // 杯子颜色示意（雪克杯调酒饮品，放在卡片右上）：每份液体一层，按倒入顺序从底到顶；配方要搅拌就像游戏里一样，搅完所有层取平均色
+    // （DrinkCup.gd _ColorShow / _Color_Mixed：水 137,228,245,100 参与混色时按 255,255,255,100 算）
+    function glass(f, b) {
+      const RGBA = window.SUBWAY_DATA.liquidRGBA || {};
+      const cap = b.cup ? b.cup.cap : 6;
+      let layers = [];
+      (f.ingredients || []).forEach((i) => { const c = RGBA[i.key]; for (let k = 0; k < i.num; k++) layers.push({ c, name: i.name }); });
+      layers = layers.slice(0, cap);
+      if (!layers.length || layers.some((l) => !l.c)) return "";
+      const css = (c) => "rgba(" + c[0] + "," + c[1] + "," + c[2] + "," + (c[3] / 255).toFixed(2) + ")";
+      const mixed = f.mixd === 1;
+      let fill = layers.map((l) => l.c);
+      if (mixed) {
+        const norm = fill.map((c) => (c[0] === 137 && c[1] === 228 && c[2] === 245 && c[3] === 100 ? [255, 255, 255, 100] : c));
+        const avg = [0, 1, 2, 3].map((j) => Math.round(norm.reduce((a, c) => a + c[j], 0) / norm.length));
+        fill = fill.map(() => avg);
+      }
+      const rows = [];
+      for (let k = 0; k < cap; k++) rows.push(fill[k] ? '<i style="background:' + css(fill[k]) + '"></i>' : "<i></i>"); // 先放最底层
+      const tip = (mixed ? "搅拌后：整杯混成一个颜色" : f.mixd === 2 || f.ordered ? "分层：从底到顶依次为 " : "倒入顺序（从底到顶）：") + (mixed ? "" : layers.map((l) => l.name).join(" → "));
+      return '<span class="glass' + (mixed ? " mixed" : "") + '" title="' + esc(tip) + '"><span class="gl">' + rows.reverse().join("") + "</span><small>" + (mixed ? "混合" : "分层") + "</small></span>";
+    }
     // 一张饮品卡：名称 + 价格 + 出品温度；原料（可拖）；酒吧块；装饰 / 小料（灰）；更多（点开才渲染完整配方）
     function menuCard(f, reg) {
       const chip = (key, name, num) => reg[key] ? mkChip(reg)(key, name, num) : mkChip({ [key]: { name, url: "", pl: "", why: "", cls: "gi" } })(key, name, num);
@@ -282,7 +304,8 @@
       const b = barInfo(f);
       const bar = (b && b.kind === "beer" ? beerCard(f, b) : b && b.shakes && b.shakes.length ? shakeCard(f, b, reg) : "") + sodaCard(f);
       const tags = b && b.kind ? [b.ice, b.mixd === 1 ? "倒完搅拌" : b.mixd === 2 ? "分层 · 不搅拌" : "", b.pop ? "气泡量 " + b.pop + " 级" : ""].filter(Boolean) : [];
-      return '<div class="mrow" data-f="' + esc(f.key) + '" data-keys="' + esc(keys.join("|")) + '"><div class="mline"><span class="mn">' + esc(f.name) + '</span><span class="price">¥' + (f.price || 0) + "</span>" + stateIcons(f) +
+      const cup = b && b.shakes && b.shakes.length ? glass(f, b) : "";
+      return '<div class="mrow" data-f="' + esc(f.key) + '" data-keys="' + esc(keys.join("|")) + '">' + cup + '<div class="mline"><span class="mn">' + esc(f.name) + '</span><span class="price">¥' + (f.price || 0) + "</span>" + stateIcons(f) +
         tags.map((t) => '<span class="tg2">' + esc(t) + "</span>").join("") + "</div>" +
         '<div class="ml">' + (layered(f) ? byLayer(f, ings) : ings.join(f.ordered ? '<i class="ar">→</i>' : "")) + (deco ? '<span class="md">' + deco + "</span>" : "") + "</div>" +
         bar + '<details class="more"><summary>更多</summary><div class="mfull"></div></details></div>';

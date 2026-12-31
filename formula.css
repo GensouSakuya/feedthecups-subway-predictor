@@ -148,3 +148,11 @@
 .blk .vu b.x { font-size: 1.25em; }
 .blk .vu small { font-size: .68em; }
 .blk .mi.ic { padding: 2px 4px; }
+
+/* 饮品杯子颜色示意（雪克杯调酒饮品，卡片右上）：每份液体一层，从底到顶 */
+.mrow { position: relative; }
+.mrow:has(> .glass) .mline { padding-right: 4.2em; }
+.glass { position: absolute; top: .6em; right: .8em; display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.glass .gl { display: flex; flex-direction: column; width: 2.6em; padding: 2px 2px 3px; border: 2px solid rgba(255,255,255,.55); border-top-width: 1px; border-radius: 3px 3px .9em .9em; background: rgba(255,255,255,.06); gap: 1px; box-sizing: border-box; }
+.glass .gl i { display: block; height: .6em; border-radius: 1px; background: rgba(255,255,255,.04); }
+.glass small { font-size: .65em; color: var(--muted); line-height: 1.1; }
