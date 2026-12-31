@@ -303,7 +303,7 @@
       const keys = (f.ingredients || []).map((i) => i.key).concat(shakeKeys, f.topKey ? [f.topKey] : [], f.hangKey ? [f.hangKey] : []).filter((k) => k && reg[k] && reg[k].pl);
       const b = barInfo(f);
       const bar = (b && b.kind === "beer" ? beerCard(f, b) : b && b.shakes && b.shakes.length ? shakeCard(f, b, reg) : "") + sodaCard(f);
-      const tags = b && b.kind ? [b.ice, b.mixd === 1 ? "倒完搅拌" : b.mixd === 2 ? "分层 · 不搅拌" : "", b.pop ? "气泡量 " + b.pop + " 级" : ""].filter(Boolean) : [];
+      const tags = b && b.kind && b.pop ? ["气泡量 " + b.pop + " 级"] : []; // 冰 / 搅拌不在这里写（杯子示意和速查条里有）
       const cup = b && b.shakes && b.shakes.length ? glass(f, b) : "";
       return '<div class="mrow" data-f="' + esc(f.key) + '" data-keys="' + esc(keys.join("|")) + '">' + cup + '<div class="mline"><span class="mn">' + esc(f.name) + '</span><span class="price">¥' + (f.price || 0) + "</span>" + stateIcons(f) +
         tags.map((t) => '<span class="tg2">' + esc(t) + "</span>").join("") + "</div>" +
