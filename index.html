@@ -79,22 +79,45 @@ input[type=date] { color-scheme: dark; }
   content: "🚇"; position: absolute; right: 18px; bottom: -14px; font-size: 96px; opacity: .10; pointer-events: none;
 }
 .mapimg { width: 100%; border-radius: 10px; background: #0f1420; overflow: hidden; }
-/* 地图 + 菜单并排：一屏高，左边地图缩放到完整可见，右边菜单自己滚动 */
-.split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(340px, 1fr); gap: 16px; height: calc(100vh - 24px); min-height: 560px; }
+/* 地图 + 菜单并排：一屏高；地图宽度占比由工具条的滑块定（默认 1:1），右边是放大版饮品卡 */
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; height: calc(100vh - 150px); min-height: 520px; }
 .split-map, .split-menu { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
 .split-map .mapimg { flex: 1; min-height: 0; }
-.split-menu { overflow: hidden; }
-.split-menu #mList { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; }
-.mstat { display: flex; gap: 14px; align-items: center; margin: 0 0 8px; font-size: 13px; flex-wrap: wrap; }
+.split-menu { overflow: hidden; font-size: clamp(14px, .8vw, 22px); } /* 卡片内字号和图标都用 em，随视口宽度放大（2K 自动变大） */
+.split-menu #mList { flex: 1; min-height: 0; overflow-y: auto; padding-right: 4px; display: grid; grid-template-columns: repeat(auto-fill, minmax(24em, 1fr)); gap: 10px; align-content: start; }
+.split-menu #mList > .sub { grid-column: 1 / -1; margin: 2px 0 0; }
+.rulebar { font-size: .9em; line-height: 1.6; padding: 6px 10px; margin: 0 0 8px; border-radius: 10px; background: var(--card2); border: 1px solid var(--line); }
+.rulebar span { margin-right: 14px; white-space: nowrap; } .rulebar b { color: var(--text); }
+.mstat { display: flex; gap: 14px; align-items: center; margin: 0 0 6px; font-size: 13px; flex-wrap: wrap; }
 .mstat label { cursor: pointer; margin-left: auto; }
-.mfields { margin: 0 0 8px; font-size: 13px; }
-.mfields summary { cursor: pointer; color: var(--muted); }
-.mfields div { margin-top: 6px; display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: center; }
-.mfields label { cursor: pointer; white-space: nowrap; }
 .split h2 { margin-bottom: 8px; }
 .mhelp { font-size: 12px; margin-top: 6px; }
 .mhelp summary { cursor: pointer; color: var(--muted); }
-@media (max-width: 1100px) { .split { display: block; height: auto; } .split-menu { margin-top: 12px; } .split-menu #mList { max-height: 70vh; } .split-map .mapimg { flex: none; } }
+/* 竖屏（宽 ≤ 高）：地图在上、配方在下 */
+@media (max-aspect-ratio: 1/1) { .split { grid-template-columns: 1fr !important; grid-template-rows: 40vh minmax(0, 1fr); } }
+@media (max-width: 700px) { .split { display: block; height: auto; } .split-menu { margin-top: 12px; } .split-menu #mList { max-height: 70vh; } .split-map .mapimg { flex: none; } }
+/* 顶部压成一条；优先区工具条 */
+.hero { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 8px; }
+.hero-main { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 18px; padding: 8px 16px; border-radius: 12px; }
+.hero-main::after { display: none; }
+.hero-main .label { font-size: 12px; }
+.hero-main .level { font-size: 22px; margin: 0; }
+.hero-main .level small { font-size: 12px; margin-left: 6px; }
+.stats { gap: 2px 16px; }
+.stat .k { font-size: 11px; } .stat .v { font-size: 14px; }
+.event-box { flex: 0 1 auto; flex-direction: row; align-items: baseline; gap: 8px; padding: 8px 14px; border-radius: 12px; }
+.event-box .label { display: none; } .event-box .name { font-size: 16px; } .event-box .info { font-size: 13px; }
+.pinbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 10px; font-size: 13px; }
+.pinbar > i { font-style: normal; color: var(--muted); }
+.pinbar button { padding: 2px 10px; border-radius: 999px; font-size: 13px; color: var(--muted); }
+.pinbar button.on { background: rgba(79,209,197,.18); color: var(--accent); border-color: var(--accent); }
+.pinbar .sp { margin-left: auto; display: flex; align-items: center; gap: 6px; color: var(--muted); }
+.pinbar input[type=range] { padding: 0; width: 120px; }
+#prio { margin-bottom: 16px; } #prio:empty { display: none; }
+.controls { margin: 8px 0 10px; }
+.controls #themeSw { position: static; box-shadow: none; } /* 主题切换放进工具栏，不再盖住导入 / 导出方案 */
+.wrap { max-width: 2400px; padding-top: 12px; }
+header h1 { font-size: 20px; } header p { display: none; }
 .maptools { display: flex; gap: 12px; align-items: center; justify-content: flex-end; margin-bottom: 8px; font-size: 13px; min-height: 40px; } /* 固定高度：「还原布局」按钮出现 / 消失时地图不要跟着缩放 */
 .maptools .sub { margin-right: auto; }
 .maptools a { color: var(--accent2); }
@@ -733,35 +756,37 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
         '<div class="panel event-box"><div class="label" style="color:var(--muted);font-size:13px">今日事件</div>' +
           '<div class="name">' + esc(p.event.name) + '</div><div class="info">' + esc(p.event.info) + "</div></div>" +
       "</div>" +
-      '<div class="grid">' +
-        (p.variant ? '<div class="panel c12 mappanel split">' +
+      pinBar(p) +
+      '<div class="grid" id="prio"></div><div class="grid" id="rest">' +
+        (p.variant ? '<div class="panel c12 mappanel split" data-panel="map">' +
           '<div class="split-map"><h2>关卡地图<small>' + esc(p.level) + " · 外观 " + p.variant + ' · 拖动器具调整布局</small></h2>' +
           '<div class="maptools"><span id="mapInfo" class="sub"></span><button id="mapReset" hidden title="还原器具位置并清空所有已放置的原料">还原布局</button>' +
           '<a href="assets/maps/' + encodeURIComponent(p.level + "_" + p.variant) + '.svg" target="_blank" rel="noopener">在新窗口打开原图</a></div>' +
           '<div id="mapbox" class="mapimg"></div>' +
           '<details class="mhelp"><summary>说明</summary><div class="sub">设备摆放按游戏场景文件还原，图形为自绘示意；设备名为游戏叫法（部分为暂定）。外观由当天种子决定。可拖动的是普通工作台上的器具和取杯器 / 取号机（点单台、水缸不能动）；有收纳大师时地图上会出现增高架（升到 + 为两个），初始在送货区，可拖到员工区地面或空的普通工作台上；只能放到普通工作台上，不能放到出餐台等固定台，也不能放到水缸所在的台子；放到有器具的格子上会互换（取杯器 / 取号机只能放空格或回到原位）；取杯器 / 取号机挪走后，它原来的台子也可以放别的器具。桌面冰柜 / 红酒柜 / 增高架 / 冰淇淋机 / 啤酒架各有 4 格，啤酒机 3 格：把右边菜单里的原料图标拖到器具上就是放进去（落在某一格就放那一格），点一下已放的格子清空；原料记在器具上，器具被拖走时跟着走。放置规则按游戏：增高架族不收水果和啤酒，冰淇淋机只放冰淇淋口味，啤酒机只收小麦 / IPA / 世涛，啤酒架六种都收。布局只是示意，不检查走位，保存在本机浏览器。</div></details></div>' +
-          '<div class="split-menu"><h2>菜单 · 原料摆放<small>拖原料到左边的器具里</small></h2>' +
+          '<div class="split-menu"><h2>菜单 · 原料摆放<small>拖原料到左边的器具里</small></h2>' + V.ruleBar(p) +
           '<div class="mstat"><span id="mStat"></span><label><input type="checkbox" id="mOnly"> 只看有未放置原料的</label></div>' +
-          '<details class="mfields" id="mFields"><summary>详情字段</summary><div>点饮品名展开后显示的信息，取消勾选就隐藏：' + FIELDS_HTML + "</div></details>" +
           '<div id="mList">' + menuRows(p) + "</div></div></div>" : "") +
-        '<div class="panel c12" id="stockPanel"></div>' +
-        '<div class="panel c5"><h2>难度词条<small>' + p.devils.length + " 条</small></h2>" + devils +
+        '<div class="panel c12" id="stockPanel" data-panel="stock"></div>' +
+        '<div class="panel c5" data-panel="devils"><h2>难度词条<small>' + p.devils.length + " 条</small></h2>" + devils +
           (p.devils.length >= 2 ? '<div class="sub" style="margin-top:12px">词条 ≥ 2 条：不可保存进度</div>' : "") + "</div>" +
-        '<div class="panel c7"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
-        '<div class="panel c12"><h2>预发升级<small>开局即拥有 · 之后是 20 轮选卡，见下方模拟</small></h2>' +
+        '<div class="panel c7" data-panel="ranks"><h2>7 个代价<small>3 + 2 + 2，同名只算一次</small></h2><div class="rank-cols">' + rankCols + "</div></div>" +
+        '<div class="panel c12" data-panel="upgrades"><h2>预发升级<small>开局即拥有 · 之后是 20 轮选卡，见下方模拟</small></h2>' +
           '<div class="sub">设备升级（关卡里有什么设备给什么）</div>' +
           '<div class="chips">' + p.deviceCards.map((c) => '<span class="chip up"' + tipAttr(c.name, c.info) + ">" + ci(c.icon, c.name) + esc(c.name) + "</span>").join("") +
             '<span class="chip up"' + tipAttr(p.table.name, p.table.info) + ">" + ci(p.table.icon, p.table.name) + esc(p.table.name) + "</span></div>" +
           '<div class="sub">抽取 8 次（抽到重复自动升级成 +）</div>' +
           cardGrid(finalRandom) + "</div>" +
-        '<div class="panel c12" id="simPanel"></div>' +
-        '<div class="panel c12"><h2>配方<small>菜单 ' + p.menu.length + " 个" + (p.extras.length ? " · 小料 " + p.extras.length + " 个" : "") + "</small></h2>" +
+        '<div class="panel c12" id="simPanel" data-panel="sim"></div>' +
+        '<div class="panel c12" data-panel="recipes"><h2>配方<small>菜单 ' + p.menu.length + " 个" + (p.extras.length ? " · 小料 " + p.extras.length + " 个" : "") + "</small></h2>" +
           barGuide(p) +
           '<div class="fm-grid">' + p.menu.map((f) => formulaCard(f)).join("") + "</div>" +
           (p.extras.length ? '<div class="sub">小料</div><div class="fm-grid">' + p.extras.map((f) => formulaCard(f)).join("") + "</div>" : "") +
         "</div>" +
       "</div>";
 
+    bindPins();
+    applyPins();
     mountMap(p);
     renderSim();
     renderStock();
@@ -791,14 +816,46 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     refreshMenu();
   }
 
-  // 左栏宽度按地图宽高比定：地图刚好占满面板高度（最宽占 68%、最窄 45%），剩下给菜单
+  // 地图 / 配方的宽度占比：工具条里的滑块（35–70，默认 50），存本机；竖屏由 CSS 改成上下排
+  const RATIO_KEY = "ftc-splitratio";
+  const getRatio = () => { try { const v = +localStorage.getItem(RATIO_KEY); if (v >= 35 && v <= 70) return v; } catch (e) { /* 忽略 */ } return 50; };
   function fitSplit() {
-    const sp = document.querySelector(".split"), box = $("mapbox"), svg = box && box.querySelector("svg");
-    if (!sp || !svg || !svg.viewBox.baseVal.height) return;
-    if (window.matchMedia("(max-width: 1100px)").matches) { sp.style.gridTemplateColumns = ""; return; }
-    const vb = svg.viewBox.baseVal, total = sp.clientWidth;
-    const w = Math.max(total * 0.45, Math.min(total * 0.68, box.clientHeight * vb.width / vb.height));
-    sp.style.gridTemplateColumns = Math.round(w) + "px minmax(340px, 1fr)";
+    const r = getRatio();
+    document.querySelectorAll(".split").forEach((sp) => { sp.style.gridTemplateColumns = "minmax(0," + r + "fr) minmax(0," + (100 - r) + "fr)"; });
+  }
+  // ---- 优先区：把要看的板块钉到第一屏 ----
+  const PANELS = [["map", "地图 + 配方"], ["stock", "估算表"], ["sim", "选卡模拟"], ["devils", "难度词条"], ["ranks", "7 个代价"], ["upgrades", "预发升级"], ["recipes", "完整配方"]];
+  const PIN_KEY = "ftc-pins", PIN_DEFAULT = ["map"];
+  const getPins = () => { try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); if (Array.isArray(v)) return v; } catch (e) { /* 忽略 */ } return PIN_DEFAULT.slice(); };
+  const setPins = (v) => { try { localStorage.setItem(PIN_KEY, JSON.stringify(v)); } catch (e) { /* 忽略 */ } };
+  function pinBar(p) {
+    return '<div class="pinbar"><i>优先区</i>' + PANELS.filter((x) => x[0] !== "map" || p.variant).map((x) =>
+      '<button data-pin="' + x[0] + '" title="钉到第一屏 / 放回下面">📌 ' + x[1] + "</button>").join("") +
+      '<button id="pinReset" title="恢复默认：只钉地图 + 配方，宽度 1:1">恢复默认</button>' +
+      '<span class="sp">地图宽度 <input type="range" id="splitR" min="35" max="70" step="1" value="' + getRatio() + '"></span></div>';
+  }
+  function applyPins() {
+    const pins = getPins(), prio = $("prio"), rest = $("rest");
+    if (!prio || !rest) return;
+    PANELS.forEach((x) => {
+      const el = document.querySelector('[data-panel="' + x[0] + '"]');
+      if (el) (pins.includes(x[0]) ? prio : rest).appendChild(el);
+    });
+    document.querySelectorAll(".pinbar [data-pin]").forEach((b) => b.classList.toggle("on", pins.includes(b.dataset.pin)));
+    fitSplit();
+    window.dispatchEvent(new Event("resize"));
+  }
+  function bindPins() {
+    document.querySelectorAll(".pinbar [data-pin]").forEach((b) => b.addEventListener("click", () => {
+      const pins = getPins(), k = b.dataset.pin, i = pins.indexOf(k);
+      if (i >= 0) pins.splice(i, 1); else pins.push(k);
+      setPins(pins); applyPins();
+    }));
+    $("pinReset").addEventListener("click", () => {
+      try { localStorage.removeItem(PIN_KEY); localStorage.removeItem(RATIO_KEY); } catch (e) { /* 忽略 */ }
+      $("splitR").value = 50; applyPins();
+    });
+    $("splitR").addEventListener("input", (e) => { try { localStorage.setItem(RATIO_KEY, e.target.value); } catch (er) { /* 忽略 */ } fitSplit(); window.dispatchEvent(new Event("resize")); });
   }
   window.addEventListener("resize", fitSplit);
 
@@ -806,8 +863,8 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
   let reg = {};
   function menuRows(p) {
     const r = V.itemRegistry(p.menu.concat(p.extras));
-    return '<div class="sub">饮品</div>' + p.menu.map((f) => V.compactRow(f, r)).join("") +
-      (p.extras.length ? '<div class="sub" style="margin-top:8px">小料</div>' + p.extras.map((f) => V.compactRow(f, r)).join("") : "");
+    return '<div class="sub">饮品</div>' + p.menu.map((f) => V.menuCard(f, r)).join("") +
+      (p.extras.length ? '<div class="sub" style="margin-top:8px">小料</div>' + p.extras.map((f) => V.menuCard(f, r)).join("") : "");
   }
   function highlightRows(key) {
     const list = $("mList");
@@ -835,22 +892,6 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     });
     $("mStat").innerHTML = "菜单共 <b>" + all.size + "</b> 种可摆放的原料，已放置 <b>" + done.size + "</b> 种" + (all.size > done.size ? "，还差 " + (all.size - done.size) + " 种（图标左上角的橙点）" : "，全部放好了");
   }
-  // 展开后的详细信息里要显示哪些字段（出品 / 配料 / …），存本机，对所有饮品生效
-  const FIELD_KEY = "ftc-menufields";
-  const FIELDS_HTML = ["出品", "配料", "装饰", "加料", "采购", "糖", "设备", "人气", "要点"].map((k) => '<label><input type="checkbox" data-f="' + k + '" checked> ' + k + "</label>").join("");
-  function hiddenFields() {
-    try { return new Set(JSON.parse(localStorage.getItem(FIELD_KEY) || "[]")); } catch (e) { return new Set(); }
-  }
-  function applyFields() {
-    const list = $("mList");
-    if (!list) return;
-    const hid = hiddenFields();
-    list.querySelectorAll(".mfull .fm-r").forEach((r) => { r.style.display = hid.has(r.dataset.k) ? "none" : ""; });
-    const box = $("mFields");
-    if (!box) return;
-    box.querySelectorAll("input[data-f]").forEach((i) => { i.checked = !hid.has(i.dataset.f); });
-    box.querySelector("summary").textContent = "详情字段" + (hid.size ? "（隐藏了 " + hid.size + " 项）" : "");
-  }
   function bindMenu(p) {
     const list = $("mList");
     if (!list) return;
@@ -865,31 +906,26 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
     });
     list.addEventListener("dragend", () => { SubwayMapEdit.dragging = null; if (mapCtl) mapCtl.setDragging(false); });
     list.addEventListener("mouseover", (e) => {
+      if (!mapCtl) return;
       const c = e.target.closest && e.target.closest(".mi.dr");
-      if (c && mapCtl) mapCtl.highlight(new Set([c.dataset.ing]));
+      if (c) { mapCtl.highlight(new Set([c.dataset.ing])); return; }
+      const r = e.target.closest && e.target.closest(".mrow");
+      if (r) mapCtl.highlight(new Set(r.dataset.keys.split("|").filter(Boolean))); // 悬停整张卡：高亮它用到的器具
     });
     list.addEventListener("mouseout", (e) => {
-      if (e.target.closest && e.target.closest(".mi.dr") && mapCtl) mapCtl.highlight(null);
+      if (!mapCtl) return;
+      const to = e.relatedTarget && e.relatedTarget.closest ? e.relatedTarget.closest(".mrow") : null;
+      if (!to || to !== (e.target.closest && e.target.closest(".mrow"))) mapCtl.highlight(null);
     });
-    list.addEventListener("click", (e) => {
-      const n = e.target.closest && e.target.closest(".mn");
-      if (!n) return;
-      const row = n.closest(".mrow");
-      const f = all.find((x) => x.key === row.dataset.f);
-      const full = row.querySelector(".mfull");
-      if (!full.innerHTML && f) { full.innerHTML = formulaCard(f); applyFields(); }
-      row.classList.toggle("open");
-    });
+    // 「更多」点开才渲染完整配方卡
+    list.addEventListener("toggle", (e) => {
+      const d = e.target;
+      if (!d.classList || !d.classList.contains("more") || !d.open) return;
+      const full = d.querySelector(".mfull");
+      const f = all.find((x) => x.key === d.closest(".mrow").dataset.f);
+      if (!full.innerHTML && f) full.innerHTML = formulaCard(f);
+    }, true);
     $("mOnly").addEventListener("change", refreshMenu);
-    $("mFields").addEventListener("change", (e) => {
-      const k = e.target.dataset && e.target.dataset.f;
-      if (!k) return;
-      const hid = hiddenFields();
-      if (e.target.checked) hid.delete(k); else hid.add(k);
-      try { if (hid.size) localStorage.setItem(FIELD_KEY, JSON.stringify(Array.from(hid))); else localStorage.removeItem(FIELD_KEY); } catch (er) { /* 忽略 */ }
-      applyFields();
-    });
-    applyFields();
   }
 
   function renderStrip() {
@@ -991,6 +1027,7 @@ a.btnlink:hover { border-color: var(--accent); color: var(--accent); }
   $("q").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(search, 250); });
   $("range").addEventListener("change", search);
 
+  document.addEventListener("DOMContentLoaded", () => { const sw = $("themeSw"); if (sw) $("seedInfo").parentNode.appendChild(sw); });
   const fromHash = parseHash(location.hash);
   if (fromHash) { players = fromHash.players; applyPlayers(); select(fromHash.dt, fromHash.steps, true); }
   else {

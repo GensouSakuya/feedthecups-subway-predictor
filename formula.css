@@ -64,27 +64,63 @@
 .ing.mix .pt { color: var(--text); }
 .badge.pl { background: rgba(255,159,107,.16); color: var(--new); }
 
-/* 并排菜单栏的紧凑行（index.html） */
-.mrow { border-bottom: 1px solid rgba(255,255,255,.07); padding: 5px 2px; }
-.mrow.hl { background: rgba(255,213,74,.14); border-radius: 6px; }
-.mline { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.mline .mn { font-weight: 700; font-size: 14px; min-width: 5.5em; cursor: pointer; }
-.mline .mn:hover { text-decoration: underline; }
-.mline .ml, .mline .md { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-.mline .md { margin-left: auto; padding-left: 8px; border-left: 1px dashed rgba(255,255,255,.18); }
-.mline .ar { color: var(--muted, #8a93a8); font-style: normal; font-size: 12px; }
-.mi { position: relative; display: inline-flex; align-items: center; gap: 1px; padding: 1px 3px; border-radius: 6px; font-size: 12px; }
-.mi img { width: 26px; height: 26px; display: block; }
+/* 并排菜单栏的饮品卡（index.html）。字号用 em，随 .split-menu 的 font-size（按视口宽度缩放）一起放大 */
+.mrow { background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: .7em .85em; }
+.mrow.hl { background: rgba(255,213,74,.14); border-color: #ffd54a; }
+.mline { display: flex; align-items: center; gap: .55em; flex-wrap: wrap; }
+.mline .mn { font-weight: 700; font-size: 1.4em; }
+.mline .price { margin-left: .1em; color: var(--r2); font-weight: 700; font-size: 1.15em; }
+.mline .tag { font-size: .85em; }
+.tg2 { font-size: .85em; padding: 0 .5em; border-radius: 6px; background: var(--card); border: 1px solid var(--line); color: var(--muted); }
+.ml { display: flex; flex-wrap: wrap; align-items: center; gap: .4em; margin: .5em 0; }
+.ml .md { display: inline-flex; align-items: center; gap: .3em; flex-wrap: wrap; margin-left: auto; padding-left: .6em; border-left: 1px dashed var(--line); }
+.ml .ar, .blk i.ar { color: var(--muted, #8a93a8); font-style: normal; font-size: 1.2em; }
+.mi { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 4px; border-radius: 6px; font-size: 1em; }
+.mi .ib { display: inline-flex; align-items: center; gap: 1px; }
+.mi .nm { font-size: .68em; line-height: 1.15; color: var(--muted); max-width: 5.2em; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mi.gr { flex-direction: row; }
+.mi img { width: 2.6em; height: 2.6em; display: block; }
+.mi.gr img { width: 1.9em; height: 1.9em; }
 .mi img.crop-top, .mi img.crop-bot { object-fit: cover; height: auto; }
 .mi img.crop-top { object-position: top; } .mi img.crop-bot { object-position: bottom; }
-.mi b { font-size: 12px; }
+.mi .gi.dot { width: 1.9em; height: 1.9em; }
+.mi b { font-size: 1.2em; }
 .mi.dr { cursor: grab; background: rgba(79,209,197,.10); outline: 1px solid rgba(79,209,197,.35); }
 .mi.dr:hover, .mi.hov { background: rgba(255,213,74,.25); outline-color: #ffd54a; }
 .mi.gr { opacity: .4; cursor: default; }
-.mi.dr.np::before { content: ""; position: absolute; left: -2px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 2px #1b2030; z-index: 1; }
+.mi.dr.np::before { content: ""; position: absolute; left: -2px; top: -2px; width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; box-shadow: 0 0 0 2px var(--card2); z-index: 1; }
 .mi.dr.pd::after { content: "✓"; position: absolute; right: -3px; bottom: -4px; font-size: 11px; font-weight: 700; color: #34d399; text-shadow: 0 0 3px #000, 0 0 3px #000; }
-.mrow .mfull { display: none; margin: 6px 0 4px; }
-.mrow.open .mfull { display: block; }
+/* 酒吧块：啤酒泡（琥珀）/ 雪克杯（紫）/ 汽水（青） */
+.blk { border-radius: 10px; padding: .55em .7em; margin-top: .45em; border: 1px solid; }
+.blk .bh { font-size: .85em; color: var(--muted); margin-bottom: .25em; }
+.blk .tg { font-weight: 700; font-size: 1.05em; margin-right: .5em; }
+.blk.beer { background: rgba(242,184,75,.10); border-color: rgba(242,184,75,.45); } .blk.beer .tg { color: #d99a1f; }
+.blk.shake { background: rgba(167,139,250,.10); border-color: rgba(167,139,250,.45); } .blk.shake .tg { color: #8f74e8; }
+.blk.soda { background: rgba(79,209,197,.10); border-color: rgba(79,209,197,.45); } .blk.soda .tg { color: var(--accent); }
+.blk .lv { display: flex; align-items: center; gap: .6em; padding: .2em 0; border-top: 1px dashed var(--line); flex-wrap: wrap; }
+.blk .bh + .lv { border-top: 0; }
+.blk .lv.off { opacity: .35; }
+.blk .lvn { display: inline-flex; align-items: center; gap: .25em; min-width: 7em; font-weight: 600; }
+.blk .lvn.vt { flex-direction: column; gap: 0; min-width: 4.2em; text-align: center; }
+.blk .lvn.vt small { font-size: .72em; font-weight: 500; color: var(--muted); line-height: 1.15; }
+.blk .lvn.vt .gi { width: 2.2em; height: 2.2em; }
+.blk .lvn.vt .gi.dot { width: 1.7em; height: 1.7em; }
+.blk .lvn img.pop { width: 2em; height: 2em; }
+.blk .way { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .25em; }
+.blk .un { display: inline-flex; align-items: center; }
+.blk .un .gi { width: 2.5em; height: 2.5em; }
+.blk .un .gi.dot { width: 1.9em; height: 1.9em; }
+.blk .x { font-size: 1.25em; margin-left: 1px; }
+.blk i.pl { font-style: normal; color: var(--muted); font-size: 1.1em; }
+.blk .hint { font-style: normal; font-size: .8em; color: #d99a1f; border: 1px solid rgba(242,184,75,.55); border-radius: 6px; padding: 0 .4em; }
+.blk .req { font-style: normal; font-size: .75em; color: var(--r2); margin-left: auto; }
+.blk .out { margin-left: auto; white-space: nowrap; } .blk .out b { font-size: 1.6em; color: #8f74e8; }
+.blk.soda .out b { color: var(--accent); }
+.blk .out small { display: block; font-size: .75em; color: var(--muted); text-align: right; }
+.blk.soda .ratio { font-size: 1.45em; font-weight: 700; color: var(--accent); min-width: 3.2em; }
+.mrow .more { margin-top: .4em; font-size: .85em; }
+.mrow .more summary { cursor: pointer; color: var(--muted); }
+.mrow .mfull { margin: .4em 0 0; font-size: 13px; }
 
 /* 蛋卷冰淇淋按层分组 */
 .lyr { display: inline-flex; align-items: center; gap: 2px; margin-right: 8px; padding: 0 5px 0 3px; border-radius: 6px; background: rgba(124,156,255,.1); border: 1px dashed rgba(124,156,255,.35); }

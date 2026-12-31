@@ -203,14 +203,59 @@
       });
       return reg;
     }
-    // 一行：名称 + 原料（可拖）+ 装饰 + 小料（灰）；点名称展开完整配方
-    function compactRow(f, reg) {
+    // ---- 并排菜单栏：放大版饮品卡（原料可拖到地图器具里；啤酒泡 / 雪克杯 / 汽水直接摊开） ----
+    const numHtml = (n, unit) => (n > 1 || unit ? '<b class="x">×' + n + (unit || "") + "</b>" : "");
+    const vname = (name, icon) => '<span class="lvn vt">' + (COLOR[name] ? dot(name) : iconUrl(icon, name) ? gi(icon, name) : "") + "<small>" + esc(name) + "</small></span>";
+    const unit = (icons, r) => '<span class="un">' + gi(icons[r.name], r.name) + numHtml(r.num, r.unit) + "</span>";
+    // 啤酒泡每一级挑一种倒法：最高级「先倒啤酒再倒其他液体」，其余等级「先倒其他液体，最后按要求补啤酒」；
+    // 配方有固定顺序时只有一种倒法（bar.js 只会给出一种）
+    function pickWay(ways, p, max, beer) {
+      if (ways.length < 2) return ways[0];
+      const w = p === max ? ways.find((x) => x[0].name === beer) : ways.find((x) => x[x.length - 1].name === beer && x[0].name !== beer);
+      return w || ways[0];
+    }
+    function beerCard(f, b) {
+      const be = b.beer, icons = iconMap(f), on = curDevils.includes("难度-啤酒泡");
+      const max = Math.max.apply(null, be.levels.map((l) => l.p));
+      const rows = be.levels.map((l) => {
+        const w = pickWay(l.ways, l.p, max, be.name);
+        const live = on ? l.p <= be.requestMax : l.p === 0;
+        return '<div class="lv' + (live ? "" : " off") + '"><span class="lvn">' + popIcon(l.p, be.labels) + (l.p >= 1 && ICONS["Ui_icon_state_beer_" + l.p] ? "<span>" + esc(be.labels[l.p] || "") + "</span>" : "") + "</span>" +
+          '<span class="way">' + w.map((r) => unit(icons, r)).join('<i class="ar">→</i>') + "</span>" +
+          (l.p === max && w[0].name === be.name && w.length > 1 ? '<em class="hint">先倒啤酒</em>' : "") +
+          (on && live ? '<em class="req">可能要求</em>' : "") + "</div>";
+      }).join("");
+      return '<div class="blk beer"><div class="bh"><span class="tg">🍺 啤酒泡</span>' + esc(b.cup.name) + " " + b.cup.cap + " 份 · 配方「" + esc(be.name) + "×" + be.num + "」= 啤酒 + 泡</div>" + rows + "</div>";
+    }
+    // 雪克杯按装满 6 份液体展示；升级 / 升级+ 摇匀时每 3 份液体多得 1 / 2 份（DrinkCup.gd 的 _LiquidAdd）
+    const SHAKE_FULL = 6;
+    function shakeCard(f, b) {
+      const icons = iconMap(f);
+      const rows = b.shakes.map((s) => {
+        const c = SHAKE_TABLE[s.name], liq = c.parts.reduce((a, p) => a + p[1] * p[2], 0), n = SHAKE_FULL / liq;
+        const items = c.parts.map((p) => unit(icons, { name: p[0], num: p[1] * n })).join('<i class="pl">+</i>') +
+          (c.egg ? '<i class="pl">+</i>' + unit(icons, { name: "鸡蛋液", num: c.egg * n }) : "") + '<i class="pl">+</i>' + unit(icons, { name: "碎冰", num: 1 });
+        const add = (k) => Math.floor(SHAKE_FULL * k / 3);
+        return '<div class="lv">' + vname(s.name) + '<span class="way">' + items + '</span>' +
+          '<span class="out">→ <b>' + (SHAKE_FULL + add(2)) + '</b> 份<small>升级 ' + (SHAKE_FULL + add(1)) + " · 无升级 " + SHAKE_FULL + "</small></span></div>";
+      }).join("");
+      return '<div class="blk shake"><div class="bh"><span class="tg">🍸 雪克杯</span>装满 ' + SHAKE_FULL + " 份液体 · 升级+ 额外多 " + Math.floor(SHAKE_FULL * 2 / 3) + " 份 · 碎冰只加 1 份</div>" + rows + "</div>";
+    }
+    function sodaCard(f) {
+      const rows = (f.ingredients || []).map((i) => ({ i, sd: sodaInfo(i.key) })).filter((x) => x.sd).map(({ i, sd }) =>
+        '<div class="lv">' + vname(i.name, i.icon) + '<span class="ratio">' + esc(sd.ratio) + '</span><span class="way">' +
+        sd.parts.map((p) => unit({}, { name: p.name, num: p.num, unit: p.unit || "" })).join('<i class="pl">+</i>') +
+        '</span><span class="out">→ <b>' + sd.yield + "</b> 份</span></div>").join("");
+      return rows ? '<div class="blk soda"><div class="bh"><span class="tg">🥤 汽水</span>配比 原浆 : 水 · 按 60 份壶装满</div>' + rows + "</div>" : "";
+    }
+    // 一张饮品卡：名称 + 价格 + 出品温度；原料（可拖）；酒吧块；装饰 / 小料（灰）；更多（点开才渲染完整配方）
+    function menuCard(f, reg) {
       const chip = (key, name, num) => {
         const it = reg[key] || { name, url: "", pl: "", why: "" };
         const drag = !!it.pl;
         const body = it.url ? '<img class="' + it.cls + '" src="' + esc(it.url) + '" alt="' + esc(it.name) + '" draggable="false" referrerpolicy="no-referrer">' : COLOR[it.name] ? dot(it.name) : esc(it.name);
         const tip = it.name + (drag ? "：拖到地图上的器具里" : "：" + (it.why || ""));
-        return '<span class="mi ' + (drag ? "dr" : "gr") + (it.url ? " ic" : "") + '" data-ing="' + esc(key) + '"' + (drag ? ' draggable="true"' : "") + ' title="' + esc(tip) + '">' + body + (num > 1 ? "<b>×" + num + "</b>" : "") + "</span>";
+        return '<span class="mi ' + (drag ? "dr" : "gr") + (it.url ? " ic" : "") + '" data-ing="' + esc(key) + '"' + (drag ? ' draggable="true"' : "") + ' title="' + esc(tip) + '"><span class="ib">' + body + (num > 1 ? "<b>×" + num + "</b>" : "") + '</span><span class="nm">' + esc(it.name) + "</span></span>";
       };
       const gray = (names, icons, why) => (names || []).map((n, k) => {
         const u = iconUrl(icons && icons[k], n);
@@ -220,12 +265,29 @@
       const deco = (f.topKey ? chip(f.topKey, f.top, 1) : "") + (f.hangKey ? chip(f.hangKey, f.hang, 1) : "") +
         gray(f.condiments, f.condIcons, "放在小料冰柜（小料盒）") + gray(f.extras, f.extraIcons, "放在小料冰柜（小料盒）");
       const keys = (f.ingredients || []).map((i) => i.key).concat(f.topKey ? [f.topKey] : [], f.hangKey ? [f.hangKey] : []).filter((k) => reg[k] && reg[k].pl);
-      return '<div class="mrow" data-f="' + esc(f.key) + '" data-keys="' + esc(keys.join("|")) + '"><div class="mline"><span class="mn" title="点击展开完整配方">' + esc(f.name) + "</span>" +
-        '<span class="ml">' + (layered(f) ? byLayer(f, ings) : ings.join(f.ordered ? '<i class="ar">→</i>' : "")) + "</span>" +
-        (deco ? '<span class="md">' + deco + "</span>" : "") + '</div><div class="mfull"></div></div>';
+      const b = barInfo(f);
+      const bar = (b && b.kind === "beer" ? beerCard(f, b) : b && b.shakes && b.shakes.length ? shakeCard(f, b) : "") + sodaCard(f);
+      const tags = b && b.kind ? [b.ice, b.mixd === 1 ? "倒完搅拌" : b.mixd === 2 ? "分层 · 不搅拌" : "", b.pop ? "气泡量 " + b.pop + " 级" : ""].filter(Boolean) : [];
+      return '<div class="mrow" data-f="' + esc(f.key) + '" data-keys="' + esc(keys.join("|")) + '"><div class="mline"><span class="mn">' + esc(f.name) + '</span><span class="price">¥' + (f.price || 0) + "</span>" + stateIcons(f) +
+        tags.map((t) => '<span class="tg2">' + esc(t) + "</span>").join("") + "</div>" +
+        '<div class="ml">' + (layered(f) ? byLayer(f, ings) : ings.join(f.ordered ? '<i class="ar">→</i>' : "")) + (deco ? '<span class="md">' + deco + "</span>" : "") + "</div>" +
+        bar + '<details class="more"><summary>更多</summary><div class="mfull"></div></details></div>';
     }
 
-    return { esc, ICONS, iconUrl, gi, formulaCard, barGuide, itemRegistry, compactRow };
+    // 菜单上方的一条速查：只写本菜单涉及的规则（取代默认折叠的「酒吧调制规则」）
+    function ruleBar(p) {
+      const infos = p.menu.concat(p.extras).map(barInfo).filter((b) => b && b.kind);
+      const sodas = p.menu.concat(p.extras).some((f) => (f.ingredients || []).some((i) => sodaInfo(i.key)));
+      const kinds = new Set(infos.map((b) => b.kind));
+      const out = [];
+      if (kinds.has("beer")) out.push("<span><b>🍺 啤酒泡</b> 最高级：<b>先倒啤酒</b>，再倒其他液体；其余等级：<b>先倒其他液体</b>，最后按要求补啤酒</span>");
+      if (infos.some((b) => b.shakes && b.shakes.length)) out.push("<span><b>🍸 雪克杯</b> 装满 6 份液体，升级+ 摇出 10 份；碎冰只加 1 份</span>");
+      if (sodas) out.push("<span><b>🥤 汽水</b> 原浆 : 水 按配比，一壶最多 60 份</span>");
+      if (kinds.has("cocktail") || kinds.has("shaker")) out.push("<span><b>🧊 冰</b> 先放进空杯再倒酒；去冰就不放</span>");
+      return out.length ? '<div class="rulebar">' + out.join("") + "</div>" : "";
+    }
+
+    return { esc, ICONS, iconUrl, gi, formulaCard, barGuide, itemRegistry, menuCard, ruleBar };
   }
   root.SubwayView = { create };
 })(typeof window !== "undefined" ? window : globalThis);
