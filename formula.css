@@ -126,3 +126,25 @@
 .lyr { display: inline-flex; align-items: center; gap: 2px; margin-right: 8px; padding: 0 5px 0 3px; border-radius: 6px; background: rgba(124,156,255,.1); border: 1px dashed rgba(124,156,255,.35); }
 .lyr > i { font-style: normal; font-size: 10.5px; color: var(--muted); margin-right: 3px; }
 
+
+/* 竖排单元：图标（+ 数量）在上，小字名称在下（雪克杯配比、配方卡共用） */
+.vu { display: inline-flex; flex-direction: column; align-items: center; gap: 0; padding: 2px 3px; }
+.vu .ib { display: inline-flex; align-items: center; gap: 1px; }
+.vu .gi { width: 30px; height: 30px; }
+.vu .gi.dot { width: 24px; height: 24px; }
+.vu b.x { font-size: 15px; margin-left: 1px; }
+.vu small { font-size: 11px; line-height: 1.15; color: var(--muted); white-space: nowrap; }
+.ing.mix.shk { align-items: center; }
+.ing.mix.shk .pt { align-items: center; gap: 0 4px; }
+.ing.mix.shk .pt i.pl { font-style: normal; color: var(--muted); }
+.guide td.shk { padding-right: 10px; }
+.guide td.shk .vu { vertical-align: middle; }
+.guide td .vu b.x { font-size: 14px; }
+.guide td small { color: var(--muted); }
+/* 饮品卡里（em 体系）放大 */
+.blk .vu { padding: 2px 4px; }
+.blk .vu .gi { width: 2.5em; height: 2.5em; }
+.blk .vu .gi.dot { width: 1.9em; height: 1.9em; }
+.blk .vu b.x { font-size: 1.25em; }
+.blk .vu small { font-size: .68em; }
+.blk .mi.ic { padding: 2px 4px; }

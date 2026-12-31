@@ -41,6 +41,18 @@
       return m;
     };
   
+    // 雪克杯按装满 6 份液体展示；升级 / 升级+ 摇匀时每 3 份液体多得 1 / 2 份（DrinkCup.gd 的 _LiquidAdd）
+    const SHAKE_FULL = 6;
+    const shakeFull = (name) => {
+      const c = SHAKE_TABLE[name], liq = c.parts.reduce((a, p) => a + p[1] * p[2], 0), n = SHAKE_FULL / liq;
+      const add = (k) => Math.floor(SHAKE_FULL * k / 3);
+      return { parts: c.parts.map((p) => ({ name: p[0], num: p[1] * n })), egg: c.egg * n, out: SHAKE_FULL + add(2), out1: SHAKE_FULL + add(1), out0: SHAKE_FULL };
+    };
+    // 竖排单元：图标（+ 数量）在上，小字名称在下
+    const vu = (icon, name, n, unit) => '<span class="vu"><span class="ib">' + gi(icon, name) + (n > 1 || unit ? '<b class="x">×' + n + (unit || "") + "</b>" : "") + '</span><small>' + esc(name) + "</small></span>";
+    const shakeParts = (sh) => sh.parts.map((p) => vu(ICON_BY_NAME[p.name], p.name, p.num)).join('<i class="pl">+</i>') +
+      (sh.egg ? '<i class="pl">+</i>' + vu(ICON_BY_NAME["鸡蛋液"], "鸡蛋液", sh.egg) : "") + '<i class="pl">+</i>' + vu(ICON_BY_NAME["碎冰"], "碎冰", 1);
+
     function barBlock(f) {
       const b = barInfo(f);
       if (!b || !b.kind) return "";
@@ -105,12 +117,11 @@
       let table = "";
       if (used.size) {
         const rows = [...used.keys()].map((n) => {
-          const c = SHAKE_TABLE[n];
-          const parts2 = c.parts.map(([name, num, juice]) => esc(name) + "×" + num + (juice > 1 ? "（榨 " + juice + " 份汁）" : "")).join(" + ");
-          return "<tr><td><b>" + esc(n) + "</b></td><td>" + parts2 + (c.egg ? " + 鸡蛋液×1" : "") + "</td><td>" + c.yield + " 份</td></tr>";
+          const sh = shakeFull(n);
+          return '<tr><td>' + vu(ICON_BY_NAME[n], n, 1).replace('<b class="x">', "<b hidden>") + '</td><td class="shk">' + shakeParts(sh) + "</td><td>" + sh.out + " 份<br><small>升级 " + sh.out1 + " · 无升级 " + sh.out0 + "</small></td></tr>";
         }).join("");
-        table = "<li><b>雪克杯酒液</b>（原料数量按这个比例成倍增加；碎冰只加 1 份；雪克杯最多 6 份液体）：" +
-          '<table><tr><th>酒液</th><th>每批原料</th><th>得到</th></tr>' + rows + "</table></li>";
+        table = "<li><b>雪克杯酒液</b>（按装满 6 份液体展示；碎冰只加 1 份；升级 / 升级+ 摇匀时每 3 份液体多得 1 / 2 份）：" +
+          '<table><tr><th>酒液</th><th>装满时的原料</th><th>摇出</th></tr>' + rows + "</table></li>";
       }
       return '<details class="guide"><summary>酒吧调制规则（本菜单涉及的）</summary><ul>' + parts.join("") + table + "</ul></details>";
     }
@@ -158,8 +169,8 @@
         const sk = bar && bar.shakes && bar.shakes.find((x) => x.name === i.name);
         if (sk) {
           // 雪克杯里摇出来的复合酒液：原料 + 碎冰 → 份数
-          const parts = partsHtml(sk.parts.concat(sk.egg ? [{ name: "鸡蛋液", num: 1 }] : [], [{ name: "碎冰", num: 1 }]));
-          return '<span class="ing mix"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">雪克 → ' + sk.yield + ' 份</span><span class="pt">' + parts + "</span></span>";
+          const sh = shakeFull(i.name);
+          return '<span class="ing mix shk"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">雪克装满 6 份 → ' + sh.out + ' 份（升级 ' + sh.out1 + " · 无升级 " + sh.out0 + ')</span><span class="pt">' + shakeParts(sh) + "</span></span>";
         }
         const sd = sodaInfo(i.key);
         if (sd) {
@@ -196,8 +207,10 @@
         if (!key || reg[key]) return;
         reg[key] = { key, name, icon, url: iconUrl(icon, name), color: COLOR[name] || "", cls: giCls(icon), pl: pl || "", why: why || "" };
       };
+      const SP = window.SUBWAY_DATA.shakeParts || {};
       formulas.forEach((f) => {
         (f.ingredients || []).forEach((i) => add(i.key, i.name, i.icon, i.pl, i.why));
+        (f.ingredients || []).forEach((i) => { if (SHAKE_TABLE[i.name]) SHAKE_TABLE[i.name].parts.forEach((p) => { const q = SP[p[0]]; if (q) add(q.key, q.name, q.icon, q.pl, q.why); }); });
         add(f.topKey, f.top, f.topIcon, "r");
         add(f.hangKey, f.hang, f.hangIcon, "r");
       });
@@ -227,19 +240,24 @@
       }).join("");
       return '<div class="blk beer"><div class="bh"><span class="tg">🍺 啤酒泡</span>' + esc(b.cup.name) + " " + b.cup.cap + " 份 · 配方「" + esc(be.name) + "×" + be.num + "」= 啤酒 + 泡</div>" + rows + "</div>";
     }
-    // 雪克杯按装满 6 份液体展示；升级 / 升级+ 摇匀时每 3 份液体多得 1 / 2 份（DrinkCup.gd 的 _LiquidAdd）
-    const SHAKE_FULL = 6;
-    function shakeCard(f, b) {
-      const icons = iconMap(f);
+    // 可拖原料 chip（图标 + 数量在上，小字名称在下）；不能摆的退回竖排单元
+    const mkChip = (reg) => (key, name, num, icon) => {
+      const it = reg[key];
+      if (!it) return vu(icon, name, num);
+      const drag = !!it.pl;
+      const body = it.url ? '<img class="' + it.cls + '" src="' + esc(it.url) + '" alt="' + esc(it.name) + '" draggable="false" referrerpolicy="no-referrer">' : COLOR[it.name] ? dot(it.name) : esc(it.name);
+      const tip = it.name + (drag ? "：拖到地图上的器具里" : "：" + (it.why || ""));
+      return '<span class="mi ' + (drag ? "dr" : "gr") + (it.url ? " ic" : "") + '" data-ing="' + esc(key) + '"' + (drag ? ' draggable="true"' : "") + ' title="' + esc(tip) + '"><span class="ib">' + body + (num > 1 ? "<b>×" + num + "</b>" : "") + '</span><span class="nm">' + esc(it.name) + "</span></span>";
+    };
+    function shakeCard(f, b, reg) {
+      const chip = mkChip(reg), SP = window.SUBWAY_DATA.shakeParts || {};
       const rows = b.shakes.map((s) => {
-        const c = SHAKE_TABLE[s.name], liq = c.parts.reduce((a, p) => a + p[1] * p[2], 0), n = SHAKE_FULL / liq;
-        const items = c.parts.map((p) => unit(icons, { name: p[0], num: p[1] * n })).join('<i class="pl">+</i>') +
-          (c.egg ? '<i class="pl">+</i>' + unit(icons, { name: "鸡蛋液", num: c.egg * n }) : "") + '<i class="pl">+</i>' + unit(icons, { name: "碎冰", num: 1 });
-        const add = (k) => Math.floor(SHAKE_FULL * k / 3);
-        return '<div class="lv">' + vname(s.name) + '<span class="way">' + items + '</span>' +
-          '<span class="out">→ <b>' + (SHAKE_FULL + add(2)) + '</b> 份<small>升级 ' + (SHAKE_FULL + add(1)) + " · 无升级 " + SHAKE_FULL + "</small></span></div>";
+        const sh = shakeFull(s.name);
+        const items = sh.parts.map((p) => { const q = SP[p.name]; return q ? chip(q.key, q.name, p.num, q.icon) : vu(ICON_BY_NAME[p.name], p.name, p.num); }).join('<i class="pl">+</i>') +
+          (sh.egg ? '<i class="pl">+</i>' + vu(ICON_BY_NAME["鸡蛋液"], "鸡蛋液", sh.egg) : "") + '<i class="pl">+</i>' + vu(ICON_BY_NAME["碎冰"], "碎冰", 1);
+        return '<div class="lv">' + vname(s.name) + '<span class="way">' + items + "</span></div>";
       }).join("");
-      return '<div class="blk shake"><div class="bh"><span class="tg">🍸 雪克杯</span>装满 ' + SHAKE_FULL + " 份液体 · 升级+ 额外多 " + Math.floor(SHAKE_FULL * 2 / 3) + " 份 · 碎冰只加 1 份</div>" + rows + "</div>";
+      return '<div class="blk shake"><div class="bh"><span class="tg">🍸 雪克杯</span>装满 ' + SHAKE_FULL + " 份液体 · 升级+ 额外多 " + (SHAKE_FULL * 2 / 3) + " 份 · 碎冰只加 1 份 · 原料可拖到地图</div>" + rows + "</div>";
     }
     function sodaCard(f) {
       const rows = (f.ingredients || []).map((i) => ({ i, sd: sodaInfo(i.key) })).filter((x) => x.sd).map(({ i, sd }) =>
@@ -250,13 +268,7 @@
     }
     // 一张饮品卡：名称 + 价格 + 出品温度；原料（可拖）；酒吧块；装饰 / 小料（灰）；更多（点开才渲染完整配方）
     function menuCard(f, reg) {
-      const chip = (key, name, num) => {
-        const it = reg[key] || { name, url: "", pl: "", why: "" };
-        const drag = !!it.pl;
-        const body = it.url ? '<img class="' + it.cls + '" src="' + esc(it.url) + '" alt="' + esc(it.name) + '" draggable="false" referrerpolicy="no-referrer">' : COLOR[it.name] ? dot(it.name) : esc(it.name);
-        const tip = it.name + (drag ? "：拖到地图上的器具里" : "：" + (it.why || ""));
-        return '<span class="mi ' + (drag ? "dr" : "gr") + (it.url ? " ic" : "") + '" data-ing="' + esc(key) + '"' + (drag ? ' draggable="true"' : "") + ' title="' + esc(tip) + '"><span class="ib">' + body + (num > 1 ? "<b>×" + num + "</b>" : "") + '</span><span class="nm">' + esc(it.name) + "</span></span>";
-      };
+      const chip = (key, name, num) => reg[key] ? mkChip(reg)(key, name, num) : mkChip({ [key]: { name, url: "", pl: "", why: "", cls: "gi" } })(key, name, num);
       const gray = (names, icons, why) => (names || []).map((n, k) => {
         const u = iconUrl(icons && icons[k], n);
         return '<span class="mi gr' + (u ? " ic" : "") + '" title="' + esc(n + "：" + why) + '">' + (u ? '<img class="' + giCls(icons && icons[k]) + '" src="' + esc(u) + '" alt="' + esc(n) + '" draggable="false" referrerpolicy="no-referrer">' : esc(n)) + "</span>";
@@ -264,9 +276,11 @@
       const ings = (f.ingredients || []).map((i) => chip(i.key, i.name, i.num));
       const deco = (f.topKey ? chip(f.topKey, f.top, 1) : "") + (f.hangKey ? chip(f.hangKey, f.hang, 1) : "") +
         gray(f.condiments, f.condIcons, "放在小料冰柜（小料盒）") + gray(f.extras, f.extraIcons, "放在小料冰柜（小料盒）");
-      const keys = (f.ingredients || []).map((i) => i.key).concat(f.topKey ? [f.topKey] : [], f.hangKey ? [f.hangKey] : []).filter((k) => reg[k] && reg[k].pl);
+            const SP = window.SUBWAY_DATA.shakeParts || {};
+      const shakeKeys = [].concat.apply([], (f.ingredients || []).filter((i) => SHAKE_TABLE[i.name]).map((i) => SHAKE_TABLE[i.name].parts.map((p) => SP[p[0]] && SP[p[0]].key)));
+      const keys = (f.ingredients || []).map((i) => i.key).concat(shakeKeys, f.topKey ? [f.topKey] : [], f.hangKey ? [f.hangKey] : []).filter((k) => k && reg[k] && reg[k].pl);
       const b = barInfo(f);
-      const bar = (b && b.kind === "beer" ? beerCard(f, b) : b && b.shakes && b.shakes.length ? shakeCard(f, b) : "") + sodaCard(f);
+      const bar = (b && b.kind === "beer" ? beerCard(f, b) : b && b.shakes && b.shakes.length ? shakeCard(f, b, reg) : "") + sodaCard(f);
       const tags = b && b.kind ? [b.ice, b.mixd === 1 ? "倒完搅拌" : b.mixd === 2 ? "分层 · 不搅拌" : "", b.pop ? "气泡量 " + b.pop + " 级" : ""].filter(Boolean) : [];
       return '<div class="mrow" data-f="' + esc(f.key) + '" data-keys="' + esc(keys.join("|")) + '"><div class="mline"><span class="mn">' + esc(f.name) + '</span><span class="price">¥' + (f.price || 0) + "</span>" + stateIcons(f) +
         tags.map((t) => '<span class="tg2">' + esc(t) + "</span>").join("") + "</div>" +
