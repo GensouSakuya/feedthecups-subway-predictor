@@ -136,7 +136,7 @@
 .vu small { font-size: 11px; line-height: 1.15; color: var(--muted); white-space: nowrap; }
 .ing.mix.shk { align-items: center; }
 .ing.mix.shk .pt { align-items: center; gap: 0 4px; }
-.ing.mix.shk .pt i.pl { font-style: normal; color: var(--muted); }
+.ing.mix.shk i.pl { font-style: normal; color: var(--muted); }
 .guide td.shk { padding-right: 10px; }
 .guide td.shk .vu { vertical-align: middle; }
 .guide td .vu b.x { font-size: 14px; }

@@ -118,10 +118,10 @@
       if (used.size) {
         const rows = [...used.keys()].map((n) => {
           const sh = shakeFull(n);
-          return '<tr><td>' + vu(ICON_BY_NAME[n], n, 1).replace('<b class="x">', "<b hidden>") + '</td><td class="shk">' + shakeParts(sh) + "</td><td>" + sh.out + " 份<br><small>升级 " + sh.out1 + " · 无升级 " + sh.out0 + "</small></td></tr>";
+          return '<tr><td>' + vu(ICON_BY_NAME[n], n, 1).replace('<b class="x">', "<b hidden>") + '</td><td class="shk">' + shakeParts(sh) + "</td></tr>";
         }).join("");
-        table = "<li><b>雪克杯酒液</b>（按装满 6 份液体展示；碎冰只加 1 份；升级 / 升级+ 摇匀时每 3 份液体多得 1 / 2 份）：" +
-          '<table><tr><th>酒液</th><th>装满时的原料</th><th>摇出</th></tr>' + rows + "</table></li>";
+        table = "<li><b>雪克杯酒液</b>（按装满 6 份液体展示；碎冰只加 1 份）：" +
+          '<table><tr><th>酒液</th><th>装满时的原料</th></tr>' + rows + "</table></li>";
       }
       return '<details class="guide"><summary>酒吧调制规则（本菜单涉及的）</summary><ul>' + parts.join("") + table + "</ul></details>";
     }
@@ -170,7 +170,7 @@
         if (sk) {
           // 雪克杯里摇出来的复合酒液：原料 + 碎冰 → 份数
           const sh = shakeFull(i.name);
-          return '<span class="ing mix shk"><b class="mn">' + esc(i.name) + "×" + i.num + '</b><span class="arrow">雪克装满 6 份 → ' + sh.out + ' 份（升级 ' + sh.out1 + " · 无升级 " + sh.out0 + ')</span><span class="pt">' + shakeParts(sh) + "</span></span>";
+          return '<span class="ing mix shk">' + vu(i.icon || ICON_BY_NAME[i.name], i.name, i.num) + '<i class="pl">=</i><span class="pt">' + shakeParts(sh) + "</span></span>";
         }
         const sd = sodaInfo(i.key);
         if (sd) {
